@@ -238,3 +238,32 @@ a { color: inherit; }
 
 .setup { text-align: left; margin-top: 8px; }
 .setup .btn { width: 100%; margin-top: 4px; }
+
+/* ---- v4: one sideways row per shelf, short book card, logo ---- */
+.books { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; align-content: normal; height: 164px; background: none; border-bottom: 7px solid var(--wood); box-shadow: 0 3px 0 var(--wood-edge); scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 0 10px; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.books::-webkit-scrollbar { display: none; }
+.slot { height: 157px; padding-bottom: 0; flex-shrink: 0; scroll-snap-align: start; }
+.shelf-label { display: flex; justify-content: space-between; padding: 10px 10px 0; }
+.shelf-label .swipe { font-family: var(--en); font-style: italic; }
+.frame { padding-bottom: 4px; }
+.frame::after { margin-top: 8px; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: -6px auto 14px; cursor: pointer; }
+.panel { max-height: 88vh; }
+.c-head { display: flex; gap: 14px; align-items: flex-start; }
+.c-head .spine { height: 96px; width: 28px; font-size: 12px; cursor: default; flex-shrink: 0; padding: 10px 0; }
+.c-head .spine:hover { transform: none; }
+.c-main { flex: 1; min-width: 0; }
+.c-title { font-family: var(--en), var(--th); font-weight: 600; font-size: 22px; line-height: 1.15; margin: 0; }
+.c-th { font-family: var(--th); font-size: 15px; margin: 4px 0 0; }
+.c-by { font-style: italic; color: var(--muted); font-size: 16px; margin: 2px 0 0; font-family: var(--en), var(--th); }
+.c-where { font-family: var(--th), var(--en); font-size: 14px; color: var(--muted); margin: 6px 0 0; }
+.c-head .stars { margin: 4px 0 0; font-size: 16px; }
+.c-head .note { font-size: 14px; color: var(--accent); margin: 2px 0 0; font-family: var(--en), var(--th); }
+.c-head #edit-book { flex-shrink: 0; font-size: 17px; padding: 4px 0 4px 8px; min-height: 40px; }
+.more-d { margin-top: 14px; border-top: 1px solid var(--line); }
+.more-d summary { cursor: pointer; font-style: italic; color: var(--muted); font-size: 16px; padding: 12px 0; list-style: none; }
+.more-d summary::after { content: " ⌄"; }
+.more-d[open] summary::after { content: " ⌃"; }
+.more-d[open] > :not(summary) { animation: rise .35s var(--ease) backwards; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand svg { width: 46px; height: 46px; flex-shrink: 0; }

@@ -182,9 +182,14 @@
     let slotI = 0;
     view.innerHTML = `<a class="back" href="#">← Library</a><div class="case-head"><h2 class="case-title">${esc(c.name)}</h2><span class="cc-n">${c.books.length} books</span></div>` +
       `<div class="chips" role="group" aria-label="Filter this bookcase">${[["all", "All"], ["unread", "Unread"], ["read", "Read"], ["loved", "Loved"]].map(([f, l]) => `<button type="button" class="chip${caseFilter === f ? " on" : ""}" data-cf="${f}" aria-pressed="${caseFilter === f}">${l}</button>`).join("")}</div>` +
-      `<div class="frame">` + shelves.map((s) => {
+      `<div class="frame">` + shelves.flatMap((s) => {
         const bs = s.books.filter(keep);
-        return `${s.label ? `<div class="shelf-label">${esc(s.label)}</div>` : ""}<div class="books">${bs.length ? bs.map((b) => `<div class="slot" style="--i:${Math.min(slotI++, 40)}">${spineHTML(b)}</div>`).join("") : `<div class="slot"><span class="nobooks">${s.books.length ? "none here" : "empty shelf"}</span></div>`}</div>`;
+        // a bookcase with no shelf names is split into rows of 35, so it still reads like a bookcase
+        const rows = [];
+        if (!s.label && bs.length > 35) for (let i = 0; i < bs.length; i += 35) rows.push({ label: `${i + 1}–${Math.min(i + 35, bs.length)}`, books: bs.slice(i, i + 35) });
+        else rows.push({ label: s.label, books: bs });
+        return rows.map((r) => `${r.label ? `<div class="shelf-label"><span>${esc(r.label)}</span>${r.books.length > 6 ? `<span class="swipe">swipe →</span>` : ""}</div>` : ""}` +
+          `<div class="books">${r.books.length ? r.books.map((b) => `<div class="slot" style="--i:${Math.min(slotI++, 40)}">${spineHTML(b)}</div>`).join("") : `<div class="slot"><span class="nobooks">${s.books.length ? "none here" : "empty shelf"}</span></div>`}</div>`);
       }).join("") + `</div>` + (canAdd ? `<button class="add-shelf" id="add-shelf" data-cab="${esc(c.name)}" type="button">+ Add a shelf</button>` : "");
   }
   function renderLent(view) {
@@ -228,14 +233,18 @@
       const mates = BOOKS.filter((x) => x.series === b.series);
       if (mates.length > 1) seriesHTML = `<div class="series"><p class="k">In the series ${esc(b.series)} · ${mates.length} books</p><div class="mini">${mates.map((m) => spineHTML(m, m.id === b.id ? " here" : "")).join("")}</div></div>`;
     }
+    const here = b.borrowed ? (b.sell === "return" ? "Borrowed, given back" : "Borrowed from " + (b.rawLoc || "—")) : whereV;
     openPanel(
-      `<div class="bar"><button class="back" data-close type="button">← Back</button><button class="link" id="edit-book" data-id="${b.id}" type="button">Edit</button></div>` +
-      `<div class="d-head">${spineHTML(b, "", "div")}<div><h2 class="d-en">${esc(b.name || b.nameTh)}</h2>${b.name && b.nameTh ? `<p class="d-th">${esc(b.nameTh)}</p>` : ""}${by ? `<p class="d-by">by ${esc(by)}</p>` : ""}${stars}</div></div>` +
-      `<div class="plank"></div>` +
+      `<div class="grab" data-close aria-hidden="true"></div>` +
+      `<div class="c-head">${spineHTML(b, "", "div")}<div class="c-main"><h2 class="c-title">${esc(b.name || b.nameTh)}</h2>` +
+      `${b.name && b.nameTh ? `<p class="c-th">${esc(b.nameTh)}</p>` : ""}${b.authorLabel ? `<p class="c-by">by ${esc(b.authorLabel)}</p>` : ""}` +
+      `<p class="c-where">${esc(here)}${b.read ? " · Read" : " · Unread"}</p>${stars}${b.loc.lentTo ? `<p class="note">lent to ${esc(b.loc.lentTo)}</p>` : ""}</div>` +
+      `<button class="link" id="edit-book" data-id="${b.id}" type="button">Edit</button></div>` +
+      `<details class="more-d"><summary>More details</summary>` +
       (b.review ? `<blockquote class="review">${esc(b.review)}</blockquote>` : "") +
       `<div class="where"><p class="k">${whereK}</p><p class="v">${esc(whereV)}</p>${note}</div>` +
-      `<div class="grid">${field("Translated by", b.translator)}${field("Publisher", b.publisher)}${field("Series", b.series)}${field("Cover price", money(b.cover))}${field("Paid", paid)}` +
-      `${field("Status", [b.borrowed ? "Borrowed" : "Own", b.read ? "Read" : "Unread"].join(" · "))}${field("Plan", plan)}${field("Book no.", b.no)}</div>` + seriesHTML, "book");
+      `<div class="grid">${field("Author (Thai)", b.authorTh)}${field("Translated by", b.translator)}${field("Publisher", b.publisher)}${field("Series", b.series)}${field("Cover price", money(b.cover))}${field("Paid", paid)}` +
+      `${field("Plan", plan)}${field("Book no.", b.no)}</div>` + seriesHTML + `</details>`, "book");
   }
 
   // ---------- edit form ----------
