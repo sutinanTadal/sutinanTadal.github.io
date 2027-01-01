@@ -192,7 +192,17 @@
       const peek = c.books.slice(0, 120).map((b) => `<i style="height:${Math.round(b.h / 3.6)}px;background:${b.color[0]}"></i>`).join("");
       return `<a class="case-card" style="--i:${Math.min(ci, 12)}" href="#case/${encodeURIComponent(c.key)}"><span class="cc-top"><span class="cc-name">${esc(c.name)}</span><span class="cc-n">${special}${c.books.length} ${c.books.length === 1 ? "book" : "books"}</span></span><span class="peek">${peek || '<em>empty for now</em>'}</span></a>`;
     }).join("") + `<button class="case-card add" style="--i:${Math.min(cs.length, 12)}" id="add-case" type="button">+ Add a bookcase</button></div>`;
+    fitPeeks();
   }
+  // keep only the spines that fit on each bookcase card's shelf
+  function fitPeeks() {
+    document.querySelectorAll(".peek").forEach((p) => {
+      const room = p.clientWidth - 20;
+      [...p.querySelectorAll("i")].forEach((i) => { if (i.offsetLeft + i.offsetWidth > room) i.remove(); });
+    });
+  }
+  let fitTimer;
+  addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { if (!location.hash) render(); }, 200); });
   function renderCase(view, key) {
     const c = cabinets().find((x) => x.key === key);
     if (!c) { location.hash = ""; return; }

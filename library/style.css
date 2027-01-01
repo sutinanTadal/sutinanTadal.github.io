@@ -316,3 +316,6 @@ html { transition: background-color .3s ease; }
 
 /* ---- v9: found covers ---- */
 .c-cover { width: 92px; height: 136px; object-fit: cover; border-radius: 4px; flex-shrink: 0; box-shadow: 0 10px 20px -12px rgba(0,0,0,.6); animation: fadein .4s ease; background: var(--back); }
+
+/* v13: spines fill the card's shelf without running past its edge */
+.peek { position: relative; padding-right: 20px; }
