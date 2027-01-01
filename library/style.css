@@ -267,3 +267,10 @@ a { color: inherit; }
 .more-d[open] > :not(summary) { animation: rise .35s var(--ease) backwards; }
 .brand { display: flex; align-items: center; gap: 12px; }
 .brand svg { width: 46px; height: 46px; flex-shrink: 0; }
+
+/* ---- v5: full details right away, sideways series shelf ---- */
+.more-d { padding-top: 16px; }
+.more-d > * { animation: rise .35s var(--ease) backwards; }
+.mini { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 8px 10px 0; gap: 3px; scroll-snap-type: x proximity; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+.mini::-webkit-scrollbar { display: none; }
+.mini .spine { flex-shrink: 0; height: 90px; width: 24px; font-size: 11px; scroll-snap-align: start; }

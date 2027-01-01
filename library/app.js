@@ -240,11 +240,12 @@
       `${b.name && b.nameTh ? `<p class="c-th">${esc(b.nameTh)}</p>` : ""}${b.authorLabel ? `<p class="c-by">by ${esc(b.authorLabel)}</p>` : ""}` +
       `<p class="c-where">${esc(here)}${b.read ? " · Read" : " · Unread"}</p>${stars}${b.loc.lentTo ? `<p class="note">lent to ${esc(b.loc.lentTo)}</p>` : ""}</div>` +
       `<button class="link" id="edit-book" data-id="${b.id}" type="button">Edit</button></div>` +
-      `<details class="more-d"><summary>More details</summary>` +
+      `<div class="more-d">` +
       (b.review ? `<blockquote class="review">${esc(b.review)}</blockquote>` : "") +
       `<div class="where"><p class="k">${whereK}</p><p class="v">${esc(whereV)}</p>${note}</div>` +
       `<div class="grid">${field("Author (Thai)", b.authorTh)}${field("Translated by", b.translator)}${field("Publisher", b.publisher)}${field("Series", b.series)}${field("Cover price", money(b.cover))}${field("Paid", paid)}` +
-      `${field("Plan", plan)}${field("Book no.", b.no)}</div>` + seriesHTML + `</details>`, "book");
+      `${field("Plan", plan)}${field("Book no.", b.no)}</div>` + seriesHTML + `</div>`, "book");
+    const here_ = $("#panel-body .mini .here"); if (here_ && here_.scrollIntoView) here_.scrollIntoView({ inline: "center", block: "nearest" });
   }
 
   // ---------- edit form ----------
