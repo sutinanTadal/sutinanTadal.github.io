@@ -189,7 +189,7 @@
     const cs = cabinets();
     view.innerHTML = `<p class="h2">Bookcases</p><div class="cases">` + cs.map((c, ci) => {
       const special = c.key.startsWith("special:") ? SPECIAL_EN[c.key.slice(8)] + " · " : "";
-      const peek = c.books.slice(0, 18).map((b) => `<i style="height:${Math.round(b.h / 3.6)}px;background:${b.color[0]}"></i>`).join("");
+      const peek = c.books.slice(0, 120).map((b) => `<i style="height:${Math.round(b.h / 3.6)}px;background:${b.color[0]}"></i>`).join("");
       return `<a class="case-card" style="--i:${Math.min(ci, 12)}" href="#case/${encodeURIComponent(c.key)}"><span class="cc-top"><span class="cc-name">${esc(c.name)}</span><span class="cc-n">${special}${c.books.length} ${c.books.length === 1 ? "book" : "books"}</span></span><span class="peek">${peek || '<em>empty for now</em>'}</span></a>`;
     }).join("") + `<button class="case-card add" style="--i:${Math.min(cs.length, 12)}" id="add-case" type="button">+ Add a bookcase</button></div>`;
   }
