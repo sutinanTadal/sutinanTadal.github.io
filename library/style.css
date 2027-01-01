@@ -13,7 +13,7 @@
   --th: "Noto Serif Thai", "Cormorant Garamond", serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #1c1815;
     --back: #241e1a;
     --card: #2a2420;
@@ -26,6 +26,19 @@
     --accent: #e09a8f;
   }
 }
+:root[data-theme="dark"] {
+    --paper: #1c1815;
+    --back: #241e1a;
+    --card: #2a2420;
+    --ink: #efe7dc;
+    --muted: #a89a8b;
+    --line: rgba(255, 240, 220, .12);
+    --wood: #6b4a31;
+    --wood-edge: #4a3120;
+    --gold: #d9ab4e;
+    --accent: #e09a8f;
+}
+
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--paper); color: var(--ink); }
 body { font-family: var(--en); font-size: 17px; line-height: 1.5; -webkit-tap-highlight-color: transparent; padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
@@ -274,3 +287,32 @@ a { color: inherit; }
 .mini { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 8px 10px 0; gap: 3px; scroll-snap-type: x proximity; mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
 .mini::-webkit-scrollbar { display: none; }
 .mini .spine { flex-shrink: 0; height: 90px; width: 24px; font-size: 11px; scroll-snap-align: start; }
+
+/* ---- v6: clearer selected tab, big Add book ---- */
+.tabbar { align-items: flex-end; padding-top: 8px; overflow: visible; }
+.tabbar a, .tabbar button { font-size: 14px; gap: 4px; }
+.tabbar a svg { box-sizing: content-box; padding: 4px 18px; border-radius: 999px; transition: background-color .25s ease; }
+.tabbar a.on { color: var(--ink); font-weight: 600; }
+.tabbar a.on svg { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.tabbar a:not(.on) { color: var(--muted); }
+.tabbar #add-book { position: relative; margin-top: -34px; color: var(--ink); font-weight: 600; }
+.tabbar #add-book svg { box-sizing: content-box; width: 30px; height: 30px; padding: 16px; border-radius: 50%; background: var(--gold); color: #2a2115; stroke-width: 2.2; border: 5px solid var(--paper); box-shadow: 0 6px 16px -8px rgba(0,0,0,.5); }
+.tabbar #add-book:active svg { transform: scale(.94); }
+
+/* ---- v7: theme toggle, filters under search ---- */
+.top { position: relative; }
+.theme-btn { position: absolute; top: calc(18px + env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .3s var(--ease), background-color .3s ease; }
+.theme-btn:active { transform: rotate(-20deg) scale(.92); }
+.theme-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+html { transition: background-color .3s ease; }
+.top .chips { margin: 0 0 4px; }
+
+/* ---- v8: filters shown on shelves ---- */
+.fcase { margin: 4px 0 18px; }
+.fcase .case-head { margin: 0 0 8px; }
+.fc-name { font-family: var(--th); font-size: 17px; font-weight: 500; text-decoration: none; }
+.fc-name::after { content: " ›"; color: var(--muted); }
+#view.enter .fcase { animation: rise .45s var(--ease) backwards; }
+
+/* ---- v9: found covers ---- */
+.c-cover { width: 92px; height: 136px; object-fit: cover; border-radius: 4px; flex-shrink: 0; box-shadow: 0 10px 20px -12px rgba(0,0,0,.6); animation: fadein .4s ease; background: var(--back); }

@@ -142,22 +142,42 @@
     `${b.name && b.nameTh ? `<span class="r2">${esc(b.nameTh)}</span>` : ""}<span class="r3">${esc(b.authorLabel || "")}${b.authorLabel ? " · " : ""}${esc([b.loc.cabinet, b.loc.shelf].filter(Boolean).join(" · "))}</span></span>` +
     `<span class="rr">${starsTxt(b.score)}${b.loc.lentTo ? `<span class="tag">lent</span>` : !b.read ? `<span class="tag soft">unread</span>` : ""}</span></button>`;
 
-  let caseFilter = "all";
+  let caseFilter = "all", homeFilter = "all";
+  const HOME_FILTERS = [["all", "All"], ["unread", "Unread"], ["read", "Read"], ["loved", "Loved"], ["lent", "Lent out"], ["borrowed", "Borrowed"]];
+  const homeKeep = (b) => ({ unread: !b.read, read: b.read, loved: b.score === 5, lent: !!b.loc.lentTo, borrowed: b.borrowed }[homeFilter] ?? true);
+  function drawHomeFilters() {
+    const onHome = !route().startsWith("case/") && route() !== "lent";
+    const hf = $("#hf"); hf.hidden = !onHome || !ROWS.length;
+    hf.innerHTML = HOME_FILTERS.map(([f, l]) => `<button type="button" class="chip${homeFilter === f ? " on" : ""}" data-hf="${f}" aria-pressed="${homeFilter === f}">${l}</button>`).join("");
+  }
   function route() { return decodeURIComponent(location.hash.slice(1)); }
   let lastViewKey = null;
   function render() {
     const view = $("#view");
-    const vk = route() + "|" + ($("#q").value.trim() ? "q" : "") + "|" + caseFilter;
+    const vk = route() + "|" + ($("#q").value.trim() ? "q" : "") + "|" + caseFilter + "|" + homeFilter;
+    drawHomeFilters();
     if (vk !== lastViewKey) { lastViewKey = vk; view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter"); }
     const read = BOOKS.filter((b) => b.read).length;
     $("#stats").textContent = BOOKS.length ? `${BOOKS.length} books · ${read} read` : "";
     $$(".tabbar [data-tab]").forEach((a) => a.classList.toggle("on", (a.dataset.tab === "lent") === (route() === "lent")));
     if (!ROWS.length) { view.innerHTML = ""; return; }
     const term = $("#q").value.trim().toLowerCase();
-    if (term) {
-      const hits = BOOKS.filter((b) => term.split(/\s+/).every((t) => b.hay.includes(t)));
-      view.innerHTML = `<p class="h2">${hits.length} ${hits.length === 1 ? "book" : "books"} found</p>` +
-        (hits.length ? `<div class="list">${hits.map(rowHTML).join("")}</div>` : `<p class="empty">Nothing matches that yet.</p>`);
+    const onHome = !route().startsWith("case/") && route() !== "lent";
+    if (term || (onHome && homeFilter !== "all")) {
+      const hits = BOOKS.filter((b) => (!term || term.split(/\s+/).every((t) => b.hay.includes(t))) && (!onHome || homeKeep(b)));
+      if (!hits.length) { view.innerHTML = `<p class="h2">0 books found</p><p class="empty">Nothing matches that yet.</p>`; return; }
+      if (onHome && homeFilter !== "all") {
+        // show the filtered books on their own bookcases, one sideways shelf each
+        const byCase = new Map();
+        for (const b of hits) { if (!byCase.has(b.loc.key)) byCase.set(b.loc.key, { name: b.loc.cabinet, key: b.loc.key, books: [] }); byCase.get(b.loc.key).books.push(b); }
+        const order = [...byCase.values()].sort((a, c) => (a.key.startsWith("special:") - c.key.startsWith("special:")) || c.books.length - a.books.length);
+        let si = 0;
+        view.innerHTML = `<p class="h2">${hits.length} ${hits.length === 1 ? "book" : "books"}</p>` + order.map((c) =>
+          `<section class="fcase"><div class="case-head"><a class="fc-name" href="#case/${encodeURIComponent(c.key)}">${esc(c.name)}</a><span class="cc-n">${c.books.length}${c.books.length > 6 ? " · swipe →" : ""}</span></div>` +
+          `<div class="frame"><div class="books">${c.books.map((b) => `<div class="slot" style="--i:${Math.min(si++, 40)}">${spineHTML(b)}</div>`).join("")}</div></div></section>`).join("");
+        return;
+      }
+      view.innerHTML = `<p class="h2">${hits.length} ${hits.length === 1 ? "book" : "books"} found</p><div class="list">${hits.map(rowHTML).join("")}</div>`;
       return;
     }
     const r = route();
@@ -245,6 +265,7 @@
       `<div class="where"><p class="k">${whereK}</p><p class="v">${esc(whereV)}</p>${note}</div>` +
       `<div class="grid">${field("Author (Thai)", b.authorTh)}${field("Translated by", b.translator)}${field("Publisher", b.publisher)}${field("Series", b.series)}${field("Cover price", money(b.cover))}${field("Paid", paid)}` +
       `${field("Plan", plan)}${field("Book no.", b.no)}</div>` + seriesHTML + `</div>`, "book");
+    $("#panel-body").dataset.book = String(b.id); showCover(b);
     const here_ = $("#panel-body .mini .here"); if (here_ && here_.scrollIntoView) here_.scrollIntoView({ inline: "center", block: "nearest" });
   }
 
@@ -500,6 +521,65 @@
     location.reload();
   }
 
+  // ---------- covers, found on Google Books ----------
+  const COVER_KEY = "shelf.covers.v1";
+  let COVERS = (() => { try { return JSON.parse(localStorage.getItem(COVER_KEY)) || {}; } catch { return {}; } })();
+  const coverKey = (b) => [b.name, b.nameTh, b.authorLabel].join("|");
+  const cleanT = (t) => (t || "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  async function booksQuery(q, withToken) {
+    const url = "https://www.googleapis.com/books/v1/volumes?maxResults=5&printType=books&fields=items(volumeInfo(title,imageLinks))&q=" + encodeURIComponent(q);
+    const res = await fetch(url, withToken && token ? { headers: { Authorization: "Bearer " + token } } : undefined);
+    if (!res.ok) throw Object.assign(new Error("books " + res.status), { status: res.status });
+    const d = await res.json();
+    const hit = (d.items || []).find((i) => i.volumeInfo && i.volumeInfo.imageLinks && (i.volumeInfo.imageLinks.thumbnail || i.volumeInfo.imageLinks.smallThumbnail));
+    if (!hit) return "";
+    const l = hit.volumeInfo.imageLinks;
+    return (l.thumbnail || l.smallThumbnail).replace(/^http:/, "https:").replace("&edge=curl", "");
+  }
+  async function findCover(b) {
+    const k = coverKey(b);
+    if (k in COVERS) return COVERS[k];
+    const qs = [];
+    if (b.nameTh) qs.push(`intitle:${cleanT(b.nameTh)}${b.authorTh ? " inauthor:" + b.authorTh : ""}`);
+    if (b.name) qs.push(`intitle:${cleanT(b.name)}${b.author ? " inauthor:" + b.author : ""}`);
+    if (b.nameTh && b.authorTh) qs.push(`intitle:${cleanT(b.nameTh)}`);
+    let url = "";
+    for (const q of qs) {
+      try { url = await booksQuery(q, false); }
+      catch (e) { try { url = await booksQuery(q, true); } catch { return null; } }
+      if (url) break;
+    }
+    COVERS[k] = url;
+    try { localStorage.setItem(COVER_KEY, JSON.stringify(COVERS)); } catch {}
+    return url;
+  }
+  async function showCover(b) {
+    if (DEMO) return;
+    const url = await findCover(b);
+    const spot = $("#panel-body .c-head > .spine");
+    if (!url || !spot || panelMode !== "book" || $("#panel-body").dataset.book !== String(b.id)) return;
+    const img = new Image();
+    img.className = "c-cover"; img.alt = ""; img.referrerPolicy = "no-referrer";
+    img.onload = () => { if (spot.isConnected) spot.replaceWith(img); };
+    img.src = url;
+  }
+
+  // ---------- light / dark ----------
+  const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+  const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === "dark" : !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); };
+  function drawTheme() {
+    const d = isDark(), b = $("#theme");
+    b.innerHTML = d ? SUN : MOON;
+    b.setAttribute("aria-label", d ? "Switch to light mode" : "Switch to dark mode");
+    $$('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", d ? "#1c1815" : "#f6f1e7"));
+  }
+  function toggleTheme() {
+    const next = isDark() ? "light" : "dark";
+    const go = () => { document.documentElement.dataset.theme = next; try { localStorage.setItem("shelf.theme", next); } catch {} drawTheme(); };
+    if (document.startViewTransition && !REDUCED()) document.startViewTransition(go); else go();
+  }
+
   // ---------- wiring ----------
   function wire() {
     if (CFG.TITLE_EN) $("#title-en").textContent = CFG.TITLE_EN;
@@ -524,6 +604,8 @@
       if (t.closest("#edit-book")) { bookForm(BOOKS.find((x) => x.id === Number(t.closest("#edit-book").dataset.id))); return; }
       if (t.closest("[data-close]")) { closePanel(); return; }
       const cf = t.closest("[data-cf]"); if (cf) { caseFilter = cf.dataset.cf; render(); return; }
+      const hf = t.closest("[data-hf]"); if (hf) { homeFilter = hf.dataset.hf; render(); return; }
+      if (t.closest("#theme")) { toggleTheme(); return; }
       if (t.closest("#add-case")) { shelfPrompt(""); return; }
       const as = t.closest("#add-shelf"); if (as) { shelfPrompt(as.dataset.cab); return; }
       if (t.closest("#add-book")) { if (ROWS.length) bookForm(null); return; }
@@ -535,7 +617,7 @@
   }
 
   function start() {
-    wire();
+    wire(); drawTheme();
     if (DEMO) { ROWS = window.DEMO_ROWS.map((r) => r.slice()); refreshFromRows(); $("#updated").textContent = "Preview with some of her books · changes here aren't saved"; return; }
     const cache = loadCache();
     if (cache) { ROWS = cache.rows; EXTRA_SHELVES = cache.extra || []; refreshFromRows(cache.when); }
