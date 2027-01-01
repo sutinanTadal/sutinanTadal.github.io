@@ -151,6 +151,9 @@
     `<span class="rr">${starsTxt(b.score)}${b.gone ? `<span class="tag soft">${b.sold ? "sold" : "donated"}</span>` : b.loc.lentTo ? `<span class="tag">lent</span>` : !b.read ? `<span class="tag soft">unread</span>` : ""}</span></button>`;
 
   let caseFilter = "all", homeFilter = "all";
+  // how a bookcase is shown: spines on shelves, or a plain list
+  const VIEW_KEY = "shelf.view";
+  let caseView = (() => { try { return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "shelf"; } catch { return "shelf"; } })();
   const HOME_FILTERS = [["all", "All"], ["unread", "Unread"], ["read", "Read"], ["loved", "Loved"], ["lent", "Lent out"], ["borrowed", "Borrowed"], ["sold", "Sold"], ["donated", "Donated"]];
   const homeKeep = (b) => homeFilter === "sold" ? b.sold : homeFilter === "donated" ? b.donated : !b.gone && ({ unread: !b.read, read: b.read, loved: b.score === 5, lent: !!b.loc.lentTo, borrowed: b.borrowed }[homeFilter] ?? true);
   function drawHomeFilters() {
@@ -162,7 +165,7 @@
   let lastViewKey = null;
   function render() {
     const view = $("#view");
-    const vk = route() + "|" + ($("#q").value.trim() ? "q" : "") + "|" + caseFilter + "|" + homeFilter;
+    const vk = route() + "|" + ($("#q").value.trim() ? "q" : "") + "|" + caseFilter + "|" + caseView + "|" + homeFilter;
     drawHomeFilters();
     if (vk !== lastViewKey) { lastViewKey = vk; view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter"); }
     const kept = BOOKS.filter((b) => !b.gone), read = kept.filter((b) => b.read).length;
@@ -218,18 +221,25 @@
     const shelves = [...c.shelves.values()].sort(shelfSort);
     const canAdd = !c.key.startsWith("special:");
     let slotI = 0;
-    view.innerHTML = `<a class="back" href="#">← Library</a><div class="case-head"><h2 class="case-title">${esc(c.name)}</h2><span class="cc-n">${c.books.length} books</span></div>` +
+    view.innerHTML = `<div class="case-top"><a class="back" href="#">← Library</a>${viewSwitch()}</div><div class="case-head"><h2 class="case-title">${esc(c.name)}</h2><span class="cc-n">${c.books.length} books</span></div>` +
       `<div class="chips" role="group" aria-label="Filter this bookcase">${[["all", "All"], ["unread", "Unread"], ["read", "Read"], ["loved", "Loved"]].map(([f, l]) => `<button type="button" class="chip${caseFilter === f ? " on" : ""}" data-cf="${f}" aria-pressed="${caseFilter === f}">${l}</button>`).join("")}</div>` +
-      `<div class="frame">` + shelves.flatMap((s) => {
+      `<div class="${caseView === "shelf" ? "frame" : "flat"}">` + shelves.flatMap((s) => {
         const bs = s.books.filter(keep);
         // a bookcase with no shelf names is split into rows of 35, so it still reads like a bookcase
         const rows = [];
         if (!s.label && bs.length > 35) for (let i = 0; i < bs.length; i += 35) rows.push({ label: `${i + 1}–${Math.min(i + 35, bs.length)}`, books: bs.slice(i, i + 35) });
         else rows.push({ label: s.label, books: bs });
-        return rows.map((r) => `<div class="shelf-label"><span>${esc(r.label || "")}${r.label ? " · " : ""}${r.books.length} ${r.books.length === 1 ? "book" : "books"}</span>${r.books.length > 6 ? `<span class="swipe">swipe →</span>` : ""}</div>` +
+        const head = (r, swipe) => `<div class="shelf-label"><span>${esc(r.label || "")}${r.label ? " · " : ""}${r.books.length} ${r.books.length === 1 ? "book" : "books"}</span>${swipe && r.books.length > 6 ? `<span class="swipe">swipe →</span>` : ""}</div>`;
+        const none = `<p class="nobooks">${s.books.length ? "none here" : "empty shelf"}</p>`;
+        if (caseView === "list") return rows.map((r) => head(r) + (r.books.length ? `<div class="list">${r.books.map((b) => rowHTML(b, slotI++)).join("")}</div>` : none));
+        return rows.map((r) => head(r, true) +
           `<div class="books">${r.books.length ? r.books.map((b) => `<div class="slot" style="--i:${Math.min(slotI++, 40)}">${spineHTML(b)}</div>`).join("") : `<div class="slot"><span class="nobooks">${s.books.length ? "none here" : "empty shelf"}</span></div>`}</div>`);
       }).join("") + `</div>` + (canAdd ? `<button class="add-shelf" id="add-shelf" data-cab="${esc(c.name)}" type="button">+ Add a shelf</button>` : "");
   }
+  // Shelf / List switch, top right of a bookcase page
+  const viewSwitch = () => `<div class="vsw${caseView === "list" ? " is-list" : ""}" role="group" aria-label="Show as"><i class="vsw-pill" aria-hidden="true"></i>` +
+    `<button type="button" class="vsw-b${caseView === "shelf" ? " on" : ""}" data-cv="shelf" aria-pressed="${caseView === "shelf"}" aria-label="Shelf" title="Shelf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v13M10 5v13M14 6l3.5 12M4 20h16"/></svg></button>` +
+    `<button type="button" class="vsw-b${caseView === "list" ? " on" : ""}" data-cv="list" aria-pressed="${caseView === "list"}" aria-label="List" title="List"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button></div>`;
   function renderLent(view) {
     const lent = BOOKS.filter((b) => b.loc.lentTo);
     const out = BOOKS.filter((b) => b.borrowed && b.sell !== "return");
@@ -285,7 +295,12 @@
       `<div class="grid">${field("Author (Thai)", b.authorTh)}${field("Translated by", b.translator)}${field("Publisher", b.publisher)}${field("Series", b.series)}${field("Cover price", money(b.cover))}${field("Paid", paid)}` +
       `${field("Plan", plan)}${field("Book no.", b.no)}</div>` + seriesHTML + `</div>`, "book");
     $("#panel-body").dataset.book = String(b.id); showCover(b);
-    const here_ = $("#panel-body .mini .here"); if (here_ && here_.scrollIntoView) here_.scrollIntoView({ inline: "center", block: "nearest" });
+    // scroll only the series shelf (not the page) so the open book sits in the middle of it
+    const centerMini = () => {
+      const mini = $("#panel-body .mini"), here_ = mini && mini.querySelector(".here");
+      if (here_) mini.scrollLeft = Math.max(0, here_.offsetLeft - (mini.clientWidth - here_.offsetWidth) / 2);
+    };
+    centerMini(); requestAnimationFrame(() => { centerMini(); setTimeout(centerMini, 250); });
   }
 
   // ---------- edit form ----------
@@ -631,6 +646,15 @@
       if (t.closest("#edit-book")) { bookForm(BOOKS.find((x) => x.id === Number(t.closest("#edit-book").dataset.id))); return; }
       if (t.closest("[data-close]")) { closePanel(); return; }
       const cf = t.closest("[data-cf]"); if (cf) { caseFilter = cf.dataset.cf; render(); return; }
+      const cv = t.closest("[data-cv]"); if (cv) {
+        if (cv.dataset.cv === caseView) return;
+        caseView = cv.dataset.cv; try { localStorage.setItem(VIEW_KEY, caseView); } catch {}
+        // slide the pill first, then swap the books in
+        const sw = cv.closest(".vsw");
+        sw.classList.toggle("is-list", caseView === "list");
+        $$(".vsw-b", sw).forEach((b) => { const on = b.dataset.cv === caseView; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+        setTimeout(render, REDUCED() ? 0 : 230); return;
+      }
       const hf = t.closest("[data-hf]"); if (hf) { homeFilter = hf.dataset.hf; render(); return; }
       if (t.closest("#theme")) { toggleTheme(); return; }
       if (t.closest("#add-case")) { shelfPrompt(""); return; }

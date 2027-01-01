@@ -319,3 +319,20 @@ html { transition: background-color .3s ease; }
 
 /* v13: spines fill the card's shelf without running past its edge */
 .peek { position: relative; padding-right: 20px; }
+
+/* v14: Shelf / List switch at the top right of a bookcase */
+.case-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.vsw { position: relative; display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; flex-shrink: 0; }
+.vsw-pill { position: absolute; top: 3px; left: 3px; width: 44px; height: 36px; border-radius: 999px; background: var(--ink); transition: transform .32s cubic-bezier(.34, 1.4, .5, 1); }
+.vsw.is-list .vsw-pill { transform: translateX(44px); }
+.vsw-b { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: 44px; height: 36px; padding: 0; margin: 0; border: 0; background: none; color: var(--muted); border-radius: 999px; cursor: pointer; transition: color .25s ease; line-height: 0; }
+.vsw-b svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s ease; }
+.vsw-b.on { color: var(--paper); }
+.vsw-b:active svg { transform: scale(.85); }
+@media (prefers-reduced-motion: reduce) { .vsw-pill, .vsw-b, .vsw-b svg { transition: none; } }
+.flat .shelf-label { margin-top: 18px; }
+.flat .nobooks { color: var(--muted); font-size: 15px; margin: 6px 0 0; }
+.case-top { margin-bottom: 16px; }
+.case-top .back { margin: 0; }
+/* v15: the series shelf stays on the open book */
+.mini { position: relative; scroll-snap-type: none; }
