@@ -501,7 +501,7 @@
 
   // ---------- wiring ----------
   function wire() {
-    if (CFG.TITLE_EN) { $("#title-en").textContent = CFG.TITLE_EN; document.title = CFG.TITLE_EN; }
+    if (CFG.TITLE_EN) $("#title-en").textContent = CFG.TITLE_EN;
     if (CFG.TITLE_TH) $("#title-th").textContent = CFG.TITLE_TH;
     $("#q").addEventListener("input", render);
     window.addEventListener("hashchange", () => {

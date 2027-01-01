@@ -1,6 +1,6 @@
 {
-  "name": "Nath Libs",
-  "short_name": "Nath Libs",
+  "name": "Nath's Library",
+  "short_name": "Nath's Library",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

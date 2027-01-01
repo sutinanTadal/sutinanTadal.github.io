@@ -3,6 +3,6 @@
 window.SHELF_CONFIG = {
   BOOK_TAB: "Book list",
   SHELF_TAB: "Shelves", // made only when she adds an empty bookcase or shelf
-  TITLE_EN: "Nath Libs",
+  TITLE_EN: "My Library",
   TITLE_TH: "ห้องสมุดของฉัน",
 };
