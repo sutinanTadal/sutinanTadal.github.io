@@ -208,7 +208,7 @@
         const rows = [];
         if (!s.label && bs.length > 35) for (let i = 0; i < bs.length; i += 35) rows.push({ label: `${i + 1}–${Math.min(i + 35, bs.length)}`, books: bs.slice(i, i + 35) });
         else rows.push({ label: s.label, books: bs });
-        return rows.map((r) => `${r.label ? `<div class="shelf-label"><span>${esc(r.label)}</span>${r.books.length > 6 ? `<span class="swipe">swipe →</span>` : ""}</div>` : ""}` +
+        return rows.map((r) => `<div class="shelf-label"><span>${esc(r.label || "")}${r.label ? " · " : ""}${r.books.length} ${r.books.length === 1 ? "book" : "books"}</span>${r.books.length > 6 ? `<span class="swipe">swipe →</span>` : ""}</div>` +
           `<div class="books">${r.books.length ? r.books.map((b) => `<div class="slot" style="--i:${Math.min(slotI++, 40)}">${spineHTML(b)}</div>`).join("") : `<div class="slot"><span class="nobooks">${s.books.length ? "none here" : "empty shelf"}</span></div>`}</div>`);
       }).join("") + `</div>` + (canAdd ? `<button class="add-shelf" id="add-shelf" data-cab="${esc(c.name)}" type="button">+ Add a shelf</button>` : "");
   }
@@ -522,35 +522,43 @@
   }
 
   // ---------- covers, found on Google Books ----------
-  const COVER_KEY = "shelf.covers.v1";
+  const COVER_KEY = "shelf.covers.v2";
   let COVERS = (() => { try { return JSON.parse(localStorage.getItem(COVER_KEY)) || {}; } catch { return {}; } })();
   const coverKey = (b) => [b.name, b.nameTh, b.authorLabel].join("|");
   const cleanT = (t) => (t || "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
-  async function booksQuery(q, withToken) {
+  async function googleCover(q) {
     const url = "https://www.googleapis.com/books/v1/volumes?maxResults=5&printType=books&fields=items(volumeInfo(title,imageLinks))&q=" + encodeURIComponent(q);
-    const res = await fetch(url, withToken && token ? { headers: { Authorization: "Bearer " + token } } : undefined);
-    if (!res.ok) throw Object.assign(new Error("books " + res.status), { status: res.status });
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("books " + res.status);
     const d = await res.json();
     const hit = (d.items || []).find((i) => i.volumeInfo && i.volumeInfo.imageLinks && (i.volumeInfo.imageLinks.thumbnail || i.volumeInfo.imageLinks.smallThumbnail));
     if (!hit) return "";
     const l = hit.volumeInfo.imageLinks;
     return (l.thumbnail || l.smallThumbnail).replace(/^http:/, "https:").replace("&edge=curl", "");
   }
+  async function openLibraryCover(title, author) {
+    const url = "https://openlibrary.org/search.json?limit=5&fields=cover_i&title=" + encodeURIComponent(title) + (author ? "&author=" + encodeURIComponent(author) : "");
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("openlibrary " + res.status);
+    const d = await res.json();
+    const hit = (d.docs || []).find((x) => x.cover_i);
+    return hit ? `https://covers.openlibrary.org/b/id/${hit.cover_i}-M.jpg` : "";
+  }
   async function findCover(b) {
     const k = coverKey(b);
     if (k in COVERS) return COVERS[k];
-    const qs = [];
-    if (b.nameTh) qs.push(`intitle:${cleanT(b.nameTh)}${b.authorTh ? " inauthor:" + b.authorTh : ""}`);
-    if (b.name) qs.push(`intitle:${cleanT(b.name)}${b.author ? " inauthor:" + b.author : ""}`);
-    if (b.nameTh && b.authorTh) qs.push(`intitle:${cleanT(b.nameTh)}`);
-    let url = "";
-    for (const q of qs) {
-      try { url = await booksQuery(q, false); }
-      catch (e) { try { url = await booksQuery(q, true); } catch { return null; } }
+    // Google Books first (best for Thai editions), then Open Library; a failed lookup is tried again next time
+    const tries = [];
+    if (b.nameTh) tries.push(() => googleCover(`intitle:${cleanT(b.nameTh)}${b.authorTh ? " inauthor:" + b.authorTh : ""}`));
+    if (b.name) tries.push(() => googleCover(`intitle:${cleanT(b.name)}${b.author ? " inauthor:" + b.author : ""}`));
+    if (b.name) tries.push(() => openLibraryCover(cleanT(b.name), b.author));
+    if (b.nameTh) tries.push(() => openLibraryCover(cleanT(b.nameTh), ""));
+    let url = "", failed = false;
+    for (const t of tries) {
+      try { url = await t(); } catch { failed = true; continue; }
       if (url) break;
     }
-    COVERS[k] = url;
-    try { localStorage.setItem(COVER_KEY, JSON.stringify(COVERS)); } catch {}
+    if (url || !failed) { COVERS[k] = url; try { localStorage.setItem(COVER_KEY, JSON.stringify(COVERS)); } catch {} }
     return url;
   }
   async function showCover(b) {
