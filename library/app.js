@@ -25,7 +25,7 @@
   ];
   const LEVEL_ORDER = ["บนสุด", "บน", "กลาง", "ล่าง"];
   const SPECIAL = { borrowed: "ยืมมาอ่าน", ebook: "E-books", lent: "ให้ยืมอยู่", none: "ยังไม่มีที่" };
-  const SPECIAL_EN = { borrowed: "borrowed", ebook: "digital", lent: "lent out", none: "no shelf yet", sold: "sold" };
+  const SPECIAL_EN = { borrowed: "borrowed", ebook: "digital", lent: "lent out", none: "no shelf yet", sold: "sold", donated: "donated" };
   // Sheet columns by header name (Review is added at the end if she writes one).
   const FIELDS = [
     ["no", (h) => h.startsWith("no")], ["name", (h) => h === "name"], ["nameTh", (h) => h.startsWith("name th")],
@@ -98,9 +98,13 @@
         cover: g(r, "cover"), buy: g(r, "buy"), borrowed, sell: g(r, "sell").toLowerCase(), read: /^y/i.test(g(r, "read")),
         score: score >= 1 && score <= 5 ? score : 0, series: g(r, "series"), review: g(r, "review"), rawLoc, loc: parseLocation(rawLoc, borrowed),
       };
-      // Sell (Y/N) = Y on a book she owns means it has been sold: it leaves the shelves
+      // Sell (Y/N) on a book she owns: Y = sold, donate = donated, N = still with her.
+      // Sold and donated books leave her bookcases for their own shelves.
       b.sold = !borrowed && b.sell === "y";
+      b.donated = !borrowed && b.sell === "donate";
+      b.gone = b.sold || b.donated;
       if (b.sold) b.loc = { key: "special:sold", cabinet: "ขายแล้ว", shelf: "", lentTo: "" };
+      if (b.donated) b.loc = { key: "special:donated", cabinet: "บริจาคแล้ว", shelf: "", lentTo: "" };
       b.spineText = b.name || b.nameTh;
       b.authorKey = (b.author || b.authorTh).toLowerCase();
       b.authorLabel = b.author || b.authorTh;
@@ -122,12 +126,13 @@
       if (shelf != null && !c.shelves.has(shelf)) { const p = parseLocation(name + " " + shelf, false); c.shelves.set(shelf, { label: shelf, level: p.level || "", row: p.row || "", books: [] }); }
       return c;
     };
-    for (const b of BOOKS) { if (b.sold) continue; const c = add(b.loc.key, b.loc.cabinet, b.loc.shelf || ""); c.books.push(b); c.shelves.get(b.loc.shelf || "").books.push(b); }
+    for (const b of BOOKS) { const c = add(b.loc.key, b.loc.cabinet, b.loc.shelf || ""); c.books.push(b); c.shelves.get(b.loc.shelf || "").books.push(b); }
     for (const [cab, shelf] of EXTRA_SHELVES) if (cab) add("cab:" + cab.replace(/ตูู้/g, "ตู้"), cab, shelf || "");
     for (const c of map.values()) if (c.shelves.has("") && !c.shelves.get("").books.length && c.shelves.size > 1) c.shelves.delete("");
     return [...map.values()].sort((a, b) => {
       const sa = a.key.startsWith("special:"), sb = b.key.startsWith("special:");
-      return sa !== sb ? (sa ? 1 : -1) : b.books.length - a.books.length;
+      const ga = /^special:(sold|donated)$/.test(a.key), gb = /^special:(sold|donated)$/.test(b.key);
+      return sa !== sb ? (sa ? 1 : -1) : ga !== gb ? (ga ? 1 : -1) : ga ? (a.key === "special:sold" ? -1 : 1) : b.books.length - a.books.length;
     });
   }
   function shelfSort(a, b) {
@@ -143,11 +148,11 @@
   const starsTxt = (n) => n ? `<span class="st" aria-label="${n} out of 5">${"★".repeat(n)}</span>` : "";
   const rowHTML = (b, i = 0) => `<button class="row" style="--i:${Math.min(i, 15)}" data-id="${b.id}" type="button"><i class="sw" style="background:${b.color[0]}"></i><span class="rt"><span class="r1">${esc(b.name || b.nameTh)}</span>` +
     `${b.name && b.nameTh ? `<span class="r2">${esc(b.nameTh)}</span>` : ""}<span class="r3">${esc(b.authorLabel || "")}${b.authorLabel ? " · " : ""}${esc([b.loc.cabinet, b.loc.shelf].filter(Boolean).join(" · "))}</span></span>` +
-    `<span class="rr">${starsTxt(b.score)}${b.sold ? `<span class="tag soft">sold</span>` : b.loc.lentTo ? `<span class="tag">lent</span>` : !b.read ? `<span class="tag soft">unread</span>` : ""}</span></button>`;
+    `<span class="rr">${starsTxt(b.score)}${b.gone ? `<span class="tag soft">${b.sold ? "sold" : "donated"}</span>` : b.loc.lentTo ? `<span class="tag">lent</span>` : !b.read ? `<span class="tag soft">unread</span>` : ""}</span></button>`;
 
   let caseFilter = "all", homeFilter = "all";
-  const HOME_FILTERS = [["all", "All"], ["unread", "Unread"], ["read", "Read"], ["loved", "Loved"], ["lent", "Lent out"], ["borrowed", "Borrowed"], ["sold", "Sold"]];
-  const homeKeep = (b) => homeFilter === "sold" ? b.sold : !b.sold && ({ unread: !b.read, read: b.read, loved: b.score === 5, lent: !!b.loc.lentTo, borrowed: b.borrowed }[homeFilter] ?? true);
+  const HOME_FILTERS = [["all", "All"], ["unread", "Unread"], ["read", "Read"], ["loved", "Loved"], ["lent", "Lent out"], ["borrowed", "Borrowed"], ["sold", "Sold"], ["donated", "Donated"]];
+  const homeKeep = (b) => homeFilter === "sold" ? b.sold : homeFilter === "donated" ? b.donated : !b.gone && ({ unread: !b.read, read: b.read, loved: b.score === 5, lent: !!b.loc.lentTo, borrowed: b.borrowed }[homeFilter] ?? true);
   function drawHomeFilters() {
     const onHome = !route().startsWith("case/") && route() !== "lent";
     const hf = $("#hf"); hf.hidden = !onHome || !ROWS.length;
@@ -160,7 +165,7 @@
     const vk = route() + "|" + ($("#q").value.trim() ? "q" : "") + "|" + caseFilter + "|" + homeFilter;
     drawHomeFilters();
     if (vk !== lastViewKey) { lastViewKey = vk; view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter"); }
-    const kept = BOOKS.filter((b) => !b.sold), read = kept.filter((b) => b.read).length;
+    const kept = BOOKS.filter((b) => !b.gone), read = kept.filter((b) => b.read).length;
     $("#stats").textContent = kept.length ? `${kept.length} books · ${read} read` : "";
     $$(".tabbar [data-tab]").forEach((a) => a.classList.toggle("on", (a.dataset.tab === "lent") === (route() === "lent")));
     if (!ROWS.length) { view.innerHTML = ""; return; }
@@ -257,10 +262,10 @@
     const by = [b.authorTh, b.author].filter(Boolean).join(" · ");
     let whereK = "Find it on", whereV = [b.loc.cabinet, b.loc.shelf].filter(Boolean).join(" · ");
     if (b.borrowed) { whereK = b.sell === "return" ? "Borrowed from · returned" : "Borrowed from"; whereV = b.rawLoc || "—"; }
-    else if (b.sold) { whereK = "Status"; whereV = "ขายแล้ว · sold"; }
+    else if (b.gone) { whereK = "Status"; whereV = b.sold ? "ขายแล้ว · sold" : "บริจาคแล้ว · donated"; }
     else if (b.loc.key === "special:none") whereV = "No shelf noted yet";
     const note = b.loc.lentTo ? `<p class="note">ให้ ${esc(b.loc.lentTo)} ยืมอยู่ · lent to ${esc(b.loc.lentTo)}</p>` : "";
-    const plan = b.sold ? "" : { donate: "To donate" }[b.sell] || "";
+    const plan = "";
     const paid = b.buy && b.buy !== b.cover ? money(b.buy) : "";
     let seriesHTML = "";
     if (b.series) {
@@ -322,7 +327,7 @@
       txt("f-translator", "Translated by", v("translator"), "th") + txt("f-publisher", "Publisher", v("publisher")) +
       `<label class="fld"><span class="k">Series</span><input id="f-series" list="series-list" value="${esc(v("series"))}" autocomplete="off"></label><datalist id="series-list">${seriesList.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>` +
       `<div class="two">${txt("f-cover", "Cover price", clean(v("cover")))}${txt("f-buy", "Paid", clean(v("buy")))}</div>` +
-      `<label class="fld" id="plan-wrap"${borrowed ? " hidden" : ""}><span class="k">Plan</span><select id="f-sell"><option value="N"${sell === "n" || !sell ? " selected" : ""}>Keep</option><option value="Y"${sell === "y" ? " selected" : ""}>Sold</option><option value="donate"${sell === "donate" ? " selected" : ""}>Donate</option></select></label>` +
+      `<label class="fld" id="plan-wrap"${borrowed ? " hidden" : ""}><span class="k">Status</span><select id="f-sell"><option value="N"${sell === "n" || !sell ? " selected" : ""}>Still with her</option><option value="Y"${sell === "y" ? " selected" : ""}>Sold</option><option value="donate"${sell === "donate" ? " selected" : ""}>Donated</option></select></label>` +
       `</details></form>`, "form");
     const f = $("#book-form");
     const fillShelves = () => {
