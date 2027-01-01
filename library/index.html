@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>My Library</title>
+  <meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1c1815" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Noto+Serif+Thai:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="titles">
+      <h1 id="title-en">My Library</h1>
+      <p id="title-th" class="th-sub">ห้องสมุดของฉัน</p>
+      <p id="stats" class="stats"></p>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="q" type="search" placeholder="Search her books, authors, series…" autocomplete="off" aria-label="Search">
+    </div>
+  </header>
+
+  <main id="view" aria-live="polite"></main>
+
+  <section id="gate" class="gate" hidden>
+    <div class="gate-card">
+      <p class="gate-title">Welcome to your library</p>
+      <p class="gate-text" id="gate-text">Sign in once with your Google account to open your book list.</p>
+      <button id="signin" class="btn">Open my library</button>
+      <p class="gate-err" id="gate-err" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span id="updated"></span>
+    <button id="refresh" class="link" hidden>Refresh</button>
+    <button id="forget" class="link" hidden>Sign out</button>
+  </footer>
+
+  <nav class="tabbar" aria-label="Main">
+    <a href="#" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 2.5 15.5-3.5 1z"/></svg>Library</a>
+    <button id="add-book" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add book</button>
+    <a href="#lent" data-tab="lent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>Lent out</a>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="scrim" data-close></div>
+    <article class="panel" role="dialog" aria-modal="true" tabindex="-1">
+      <div id="panel-body"></div>
+    </article>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer onload="window.__gsiReady && window.__gsiReady()"></script>
+</body>
+</html>
