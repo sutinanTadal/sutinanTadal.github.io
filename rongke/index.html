@@ -155,6 +155,26 @@ h1 span{color:var(--red)}
 .final .btns{display:grid;gap:10px}
 .final .btns button{min-height:54px;font-size:16px}
 
+
+/* ---------- 7-second score between songs ---------- */
+#between{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;
+  padding:max(48px,env(safe-area-inset-top)) 24px max(40px,env(safe-area-inset-bottom));cursor:pointer;
+  background-image:radial-gradient(rgba(29,31,38,.10) 1px,transparent 1.2px),linear-gradient(165deg,#F4F1EC 0%,#ECE7F1 48%,#F2E4E6 100%);background-size:10px 10px,100% 100%;
+  animation:pop .35s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.97)}}
+#bScore{font:800 clamp(140px,42vw,220px)/.9 var(--dot)}
+#bTitle{font:800 28px/1.1 var(--dot);letter-spacing:.04em;margin:0}
+#bBest{font-size:13px;font-weight:500;background:rgba(215,25,33,.08);color:var(--red);padding:4px 12px;border-radius:999px}
+#bBest:empty{display:none}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+.chips span{font-size:13px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.6);border:1px solid var(--glass-line)}
+.bfoot{position:absolute;left:24px;right:24px;bottom:max(40px,env(safe-area-inset-bottom));display:grid;gap:10px;max-width:560px;margin:0 auto}
+.bfoot .row{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted)}
+.bfoot .row span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bClock{font-family:var(--mono)}
+.bfoot .track i{transition:none}
+.bfoot small{font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){#between{animation:none}}
 @media (prefers-reduced-motion:reduce){#singBtn,.live i{animation:none}.track i{transition:none}}
 </style>
 </head>
@@ -255,6 +275,19 @@ h1 span{color:var(--red)}
       <button id="againBtn" class="ghost">Sing it again</button>
     </div>
   </section>
+</div>
+
+<div id="between" hidden role="dialog" aria-modal="true" aria-label="Your score">
+  <span class="label" id="bSong"></span>
+  <span id="bScore">0</span>
+  <h2 id="bTitle"></h2>
+  <span id="bBest"></span>
+  <div class="chips"><span id="bTune"></span><span id="bKey"></span><span id="bKept"></span></div>
+  <div class="bfoot">
+    <div class="row"><span id="bNext"></span><span id="bClock">0:07</span></div>
+    <div class="track"><i id="bBar"></i></div>
+    <small>Tap anywhere to skip</small>
+  </div>
 </div>
 
 <script>
@@ -562,10 +595,45 @@ function stop(showFinal){
   $('finalMsg').textContent = !total ? 'The mic didn\'t pick up any singing. Check that the browser can use it.'
     : `Spot on for ${Math.round(100*perfect/total)}% of the ${fmt(total)} you sang.` + (st.kept < .5 ? ' Singing more of the song lifts the score most.' : '');
   $('nextBtn').hidden = cur >= queue.length - 1;
-  $('final').hidden = false;
-  if (phone()) view('done');
-  say(cur < queue.length - 1 ? `Next up: ${queue[cur+1].title}` : 'That was the last song. Press Start to sing it again.');
+  showBetween(sc, st, $('finalTitle').textContent, $('bestTag').textContent);
 }
+/* Score takes over the screen for 7 s, then the next song starts (or the results show). */
+const HOLD = 7;
+let holdTimer = null, holdEnd = 0;
+function showBetween(sc, st, title, best){
+  const s = queue[cur], next = queue[cur + 1];
+  $('bSong').textContent = s ? s.title : '';
+  $('bScore').textContent = sc;
+  $('bTitle').textContent = title;
+  $('bBest').textContent = best;
+  $('bTune').textContent = `In tune ${Math.round(100*st.tune)}%`;
+  $('bKey').textContent = `In key ${Math.round(100*st.key)}%`;
+  $('bKept').textContent = `Kept ${Math.round(100*st.kept)}%`;
+  $('bNext').textContent = next ? `Next: ${next.title}` : 'Your results are next';
+  $('between').hidden = false;
+  holdEnd = performance.now() + HOLD*1000;
+  clearInterval(holdTimer);
+  holdTimer = setInterval(() => {
+    const left = Math.max(0, holdEnd - performance.now());
+    $('bClock').textContent = `0:0${Math.ceil(left/1000)}`;
+    $('bBar').style.width = `${100 - 100*left/(HOLD*1000)}%`;
+    if (!left) endBetween();
+  }, 100);
+}
+function endBetween(){
+  if ($('between').hidden) return;
+  clearInterval(holdTimer); $('between').hidden = true;
+  if (cur < queue.length - 1){
+    select(cur + 1);
+    // Give the player a moment to load the next video, then start singing.
+    setTimeout(start, 600);
+  } else {
+    $('final').hidden = false;
+    if (phone()) view('done');
+    say('That was the last song. Press Start to sing it again.');
+  }
+}
+$('between').addEventListener('click', endBetween);
 const shown = acc => Math.round(100*Math.pow(Math.max(0, acc), .6));
 // Only singing is scored, so a few perfect seconds then silence would get 100.
 // Expect singing for at least 35% of the time since your first note.
