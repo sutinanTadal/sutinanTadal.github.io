@@ -4,88 +4,201 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#F4F1EC">
 <title>Rongke</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/doto.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* Video left, score right, queue along the bottom; stacks on phones. */
+/* Fonts are self-hosted (SIL Open Font License, see fonts/) so they show on every phone. */
+@font-face{font-family:'Doto';src:url(fonts/doto.woff2) format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Space Grotesk';src:url(fonts/space-grotesk.woff2) format('woff2');font-weight:300 700;font-display:swap}
+@font-face{font-family:'Space Mono';src:url(fonts/space-mono.woff2) format('woff2');font-weight:400;font-display:swap}
+
 :root{
-  --bg:#F6F7F9; --surface:#FFFFFF; --ink:#16181D; --muted:#7A808C; --line:#E3E6EB; --accent:#3D5AFE;
-  --good:#1F9D6B; --warn:#B4541A; --font:"Geist","IBM Plex Sans Thai",system-ui,sans-serif;
+  --ink:#1D1F26; --muted:#5E6270; --faint:rgba(29,31,38,.22); --line:rgba(29,31,38,.10);
+  --red:#D71921; --close:#8A8D96;
+  --glass:rgba(255,255,255,.55); --glass-line:rgba(255,255,255,.85);
+  --dot:Doto,'Space Mono',monospace; --mono:'Space Mono',ui-monospace,monospace;
+  --font:'Space Grotesk','Noto Sans Thai',system-ui,sans-serif;
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#111317; --surface:#181B21; --ink:#ECEEF2; --muted:#8B919C; --line:#262A32; --accent:#7C90FF; --good:#4CC995; --warn:#F0A060; color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#111317; --surface:#181B21; --ink:#ECEEF2; --muted:#8B919C; --line:#262A32; --accent:#7C90FF; --good:#4CC995; --warn:#F0A060; color-scheme:dark}
-
 *{box-sizing:border-box}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);
-  padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
-.app{max-width:1180px;margin:0 auto;display:grid;gap:24px;
-  grid-template-areas:"title" "video" "stage" "queue"}
-h1{grid-area:title} .video{grid-area:video} .stage{grid-area:stage} .queue-wrap{grid-area:queue}
-@media (min-width:900px){
-  .app{grid-template-columns:minmax(0,1fr) 320px;grid-template-areas:"title title" "video stage" "queue queue";align-items:start}
-  .queue-wrap{border-top:1px solid var(--line);padding-top:24px}
-  .queue-wrap form{max-width:560px}
-  .queue ol{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));column-gap:12px}
-}
-.stage,.queue-wrap{display:grid;gap:16px;min-width:0;align-content:start}
-h1{font-size:15px;font-weight:600;margin:0}
-h2{font-size:13px;font-weight:500;color:var(--muted);margin:0}
-form{display:flex;gap:8px}
-input[type=text]{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--surface);
-  border:1px solid var(--line);border-radius:10px;padding:11px 13px}
-button{font:500 15px var(--font);border:0;border-radius:10px;padding:11px 18px;cursor:pointer;
-  background:var(--ink);color:var(--bg)}
-button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+html,body{margin:0;min-height:100%}
+body{color:var(--ink);font:16px/1.5 var(--font);
+  background:linear-gradient(165deg,#F4F1EC 0%,#ECE7F1 48%,#F2E4E6 100%) fixed;
+  padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+button,input{font:inherit;color:inherit}
+:is(button,input,a):focus-visible{outline:2px solid var(--red);outline-offset:2px}
+button{cursor:pointer;border:0;border-radius:999px;min-height:48px;padding:0 20px;font-weight:500;font-size:15px;background:var(--ink);color:#fff}
+button.ghost{background:rgba(255,255,255,.5);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(29,31,38,.12)}
 button:disabled{opacity:.35;cursor:not-allowed}
-:is(button,input,a):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.glass{background:var(--glass);border:1px solid var(--glass-line);border-radius:16px;
+  -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);box-shadow:0 8px 24px rgba(60,50,40,.06)}
+.label{font:11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0}
 
-.video{position:relative;aspect-ratio:16/9;max-width:100%;border-radius:12px;overflow:hidden;background:var(--surface);border:1px solid var(--line)}
-.video iframe,#player{position:absolute;inset:0;width:100%;height:100%;border:0}
-.video .note{position:absolute;inset:0;display:grid;place-content:center;gap:8px;text-align:center;padding:20px;color:var(--muted);font-size:14px}
-.video .note a{color:var(--ink)}
+/* ---------- layout: phone shows one screen at a time, laptop shows all ---------- */
+.app{max-width:1180px;margin:0 auto;display:grid;gap:16px;min-height:calc(100dvh - 40px);
+  grid-template-areas:"top" "add" "queue" "foot" "bar" "video" "stage" "final";align-content:start}
+.top{grid-area:top} .add{grid-area:add} .queue{grid-area:queue} .foot{grid-area:foot}
+.bar{grid-area:bar} .video{grid-area:video} .stage{grid-area:stage} .final{grid-area:final}
+@media (max-width:899px){
+  .app[data-view=queue] :is(.bar,.stage,.final){display:none}
+  /* Keep the player loaded off-screen so it can start straight away. */
+  .app[data-view=queue] .video{position:fixed;left:-9999px;top:0;width:320px}
+  .app[data-view=sing] :is(.top,.add,.queue,.foot,.final){display:none}
+  .app[data-view=done] :is(.top,.add,.queue,.foot,.stage){display:none}
+  .app[data-view=done] .video{position:fixed;left:-9999px;top:0;width:320px}
+  .foot{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));margin-top:auto}
+  .app[data-view=sing] .stage{display:flex;flex-direction:column;min-height:0}
+  .app[data-view=sing] .actions{margin-top:auto}
+}
+@media (min-width:900px){
+  body{padding:32px 40px}
+  .app{grid-template-columns:minmax(0,1fr) 340px;column-gap:32px;row-gap:20px;min-height:0;
+    grid-template-areas:"top add" "video stage" "queue final";align-items:start}
+  .top{align-self:center} .add{justify-self:end;width:100%;max-width:460px}
+  .app :is(.add .label,.add .hint,.bar,.foot){display:none}
+  .stage{grid-row:2/4}
+  .app:has(.final:not([hidden])) .stage{grid-row:2/3}
+  .app:has(.final:not([hidden])) .stage :is(.meters,.lanecard){display:none}
+  .queue ol{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:12px}
+}
 
-.modes{display:flex;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
-.modes label{flex:1;text-align:center;padding:7px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--muted)}
-.modes input{position:absolute;opacity:0}
-.modes input:checked+span{color:var(--ink);font-weight:500}
-.modes label:has(input:checked){background:var(--bg)}
-.modes label:has(input:disabled){opacity:.4;cursor:not-allowed}
+/* ---------- header / add ---------- */
+.top{display:flex;align-items:center;justify-content:space-between}
+h1{margin:0;font:800 34px/1 var(--dot);letter-spacing:.02em}
+h1 span{color:var(--red)}
+#count{font-size:13px;color:var(--muted)}
+.add{display:grid;gap:8px}
+.add .row{display:flex;gap:8px}
+.add input{flex:1;min-width:0;font-size:15px;padding:12px 16px;border-radius:14px;border:1px solid var(--glass-line);background:rgba(255,255,255,.6);
+  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.hint{margin:0;font-size:13px;color:var(--muted)}
 
-.score{display:flex;align-items:baseline;justify-content:space-between;gap:16px}
-#score{font-size:clamp(64px,14vw,112px);font-weight:600;line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.side{text-align:right;display:grid;gap:2px}
-#judge{font-size:18px;font-weight:500;min-height:27px}
-#meta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-canvas{width:100%;height:110px;display:block}
-#status{margin:0;font-size:14px;color:var(--muted);min-height:21px}
-#status.warn{color:var(--warn)}
-.actions{display:flex;gap:8px}
-.actions button{flex:1}
-.final{text-align:center;display:grid;gap:6px;justify-items:center;padding:12px 0}
-.final .n{font-size:88px;font-weight:600;letter-spacing:-.04em;line-height:1}
-.final p{margin:0;color:var(--muted)}
-
-.queue .empty{margin:0;color:var(--muted);font-size:14px}
+/* ---------- queue ---------- */
+.queue{display:grid;gap:6px;align-content:start}
 .queue ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.queue li{display:flex;align-items:center;gap:8px;padding:6px;border-radius:10px;border:1px solid transparent}
-.queue li.cur{background:var(--surface);border-color:var(--line)}
+.queue li{display:flex;align-items:center;gap:12px;padding:8px;border-radius:16px;border:1px solid transparent}
+.queue li.cur{background:var(--glass);border-color:var(--glass-line);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 .queue li.dragging{opacity:.5}
-.queue .grip{cursor:grab;color:var(--muted);padding:6px 2px;font-size:16px;line-height:1;user-select:none;touch-action:none}
-.queue img{width:56px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--line);flex:none}
-.queue .pick{flex:1;min-width:0;text-align:left;background:none;color:var(--ink);padding:0;border-radius:6px;display:grid}
-.queue .pick span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.queue .grip{cursor:grab;color:var(--muted);padding:10px 2px;font-size:14px;line-height:1;user-select:none;touch-action:none}
+.queue img{width:72px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--line);flex:none}
+.queue .pick{flex:1;min-width:0;text-align:left;background:none;color:var(--ink);padding:0;border-radius:8px;display:grid;min-height:44px;align-content:center}
+.queue .pick span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .queue .pick small{color:var(--muted);font-size:12px;font-weight:400}
-.queue .icon{background:none;color:var(--muted);padding:6px;font-size:15px;line-height:1}
+.queue li.cur .pick small{color:var(--red);font-weight:500}
+.queue .icon{background:none;color:var(--muted);padding:0;min-width:40px;min-height:44px;font-size:18px;line-height:1}
 .queue .icon:disabled{opacity:.25}
+
+/* ---------- footer (phone) ---------- */
+.foot{display:grid;gap:10px}
+.foot .tip{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+#singBtn{min-height:56px;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px;animation:ring 1.6s ease-out infinite}
+@keyframes ring{from{box-shadow:0 0 0 0 rgba(29,31,38,.22)}to{box-shadow:0 0 0 18px rgba(29,31,38,0)}}
+
+/* ---------- sing screen ---------- */
+.bar{display:flex;align-items:center;gap:8px}
+.bar .back{background:none;color:var(--ink);padding:0;min-width:44px;margin-left:-12px}
+#songTitle{flex:1;min-width:0;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--red);background:rgba(215,25,33,.08);padding:5px 10px;border-radius:999px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--red);display:block;animation:beat 1s ease-in-out infinite}
+@keyframes beat{50%{transform:scale(1.35)}}
+
+.video{position:relative;aspect-ratio:16/9;max-width:100%;border-radius:16px;overflow:hidden;background:#2B2D33;border:1px solid rgba(255,255,255,.6)}
+.video iframe,#player{position:absolute;inset:0;width:100%;height:100%;border:0}
+.video .note{position:absolute;inset:0;display:grid;place-content:center;gap:8px;text-align:center;padding:20px;color:#C9CCD4;font-size:14px}
+.video .note a{color:#fff}
+
+.stage{display:grid;gap:16px;align-content:start;min-width:0}
+.modes{display:flex;gap:4px;padding:4px;border-radius:999px}
+.modes label{flex:1;text-align:center;padding:8px;border-radius:999px;cursor:pointer;font-size:14px;color:var(--muted)}
+.modes input{position:absolute;opacity:0}
+.modes label:has(input:checked){background:rgba(255,255,255,.9);color:var(--ink);font-weight:500}
+.modes label:has(input:disabled){opacity:.4;cursor:not-allowed}
+.score{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+#score{font:800 clamp(88px,26vw,112px)/.85 var(--dot);font-variant-numeric:tabular-nums}
+.side{display:grid;justify-items:end;gap:4px;padding-bottom:4px}
+#judge{font:800 16px/1 var(--dot);letter-spacing:.04em;color:#fff;background:var(--ink);padding:6px 12px;border-radius:999px}
+#judge:empty{visibility:hidden}
+#meta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.lanecard{padding:10px 12px;display:grid;gap:6px;
+  background-image:radial-gradient(rgba(29,31,38,.13) 1px,transparent 1.2px);background-size:9px 9px}
+.lanecard canvas{width:100%;height:112px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend i{width:8px;height:8px;border-radius:50%;display:block}
+.legend .song{width:16px;height:5px;border-radius:3px;background:var(--red);opacity:.45}
+.meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.meter{padding:10px;display:grid;gap:6px;border-radius:14px}
+.meter b{font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+.track{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,var(--ink),var(--red));transition:width .3s}
+#status{margin:0;font-size:14px;color:var(--muted);min-height:21px}
+#status.warn{color:#A4121A}
+.actions{display:flex;gap:10px}
+.actions button{flex:1;min-height:56px;font-size:16px}
+
+/* ---------- results ---------- */
+.final{display:grid;gap:20px;align-content:start}
+.final .head{position:relative;display:grid;justify-items:center;gap:6px;padding:20px 0 4px;text-align:center}
+.final .head svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.final .n{font:800 132px/.9 var(--dot)}
+.final h2{margin:0;font:800 26px/1.1 var(--dot)}
+#bestTag{font-size:13px;font-weight:500;background:rgba(29,31,38,.06);padding:4px 10px;border-radius:999px}
+#bestTag:empty{display:none}
+.breakdown{padding:16px;display:grid;gap:14px}
+.breakdown .row{display:grid;gap:6px}
+.breakdown .row div:first-child{display:flex;justify-content:space-between;font-size:14px}
+.breakdown .track{height:6px;border-radius:3px}
+#finalMsg{margin:0;font-size:13px;color:var(--muted)}
+.final .btns{display:grid;gap:10px}
+.final .btns button{min-height:54px;font-size:16px}
+
+@media (prefers-reduced-motion:reduce){#singBtn,.live i{animation:none}.track i{transition:none}}
 </style>
 </head>
 <body>
-<div class="app">
-  <h1>Rongke</h1>
+<div class="app" id="app" data-view="queue">
+  <header class="top">
+    <h1>Rongke<span>.</span></h1>
+    <span id="count"></span>
+  </header>
+
+  <form class="add" id="linkForm">
+    <label class="label" for="link">Add a song</label>
+    <div class="row">
+      <input type="text" id="link" placeholder="Paste a YouTube link" autocomplete="off" inputmode="url">
+      <button type="button" id="pasteBtn">Paste</button>
+      <button type="submit" id="addBtn" class="ghost" hidden>Add</button>
+    </div>
+    <p class="hint">Paste adds the link from your clipboard. Karaoke versions score best.</p>
+  </form>
+
+  <section class="queue" aria-label="Song queue">
+    <h2 class="label">Queue</h2>
+    <p class="hint" id="emptyQ">Paste one link, or several at once.</p>
+    <ol id="queue"></ol>
+  </section>
+
+  <div class="foot">
+    <div class="tip">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0116 0v2M4 14h3v5H4zM17 14h3v5h-3z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></svg>
+      <span>Wear headphones so the mic hears only you.</span>
+    </div>
+    <button id="singBtn" disabled>
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
+      Sing
+    </button>
+  </div>
+
+  <div class="bar">
+    <button class="back" id="backBtn" aria-label="Back to queue">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <span id="songTitle"></span>
+    <span class="live" id="live" hidden><i></i>Listening</span>
+  </div>
 
   <div class="video" id="video">
     <div id="player"></div>
@@ -93,59 +206,74 @@ canvas{width:100%;height:110px;display:block}
   </div>
 
   <main class="stage">
-    <section class="score" aria-live="polite">
-      <span id="score">–</span>
-      <div class="side"><span id="judge"></span><span id="meta">Not started</span></div>
-    </section>
-
-    <canvas id="lane" aria-hidden="true"></canvas>
-    <p id="status">Add a song, then press Start. Use headphones.</p>
-
-    <div class="modes" role="radiogroup" aria-label="Scoring mode">
+    <div class="modes glass" role="radiogroup" aria-label="Scoring mode" id="modes">
       <label><input type="radio" name="mode" id="modeVoice" value="voice" checked><span>Voice only</span></label>
       <label><input type="radio" name="mode" id="modeMatch" value="match"><span>Match the song</span></label>
     </div>
-
+    <section class="score" aria-live="polite">
+      <span id="score">0</span>
+      <div class="side"><span id="judge"></span><span id="meta">Not started</span></div>
+    </section>
+    <div class="lanecard glass">
+      <canvas id="lane" aria-hidden="true"></canvas>
+      <div class="legend" id="legend">
+        <span id="songKey" hidden><i class="song"></i>Song's melody</span>
+        <span><i style="background:var(--ink)"></i>On the note</span>
+        <span><i style="background:var(--close)"></i>Close</span>
+        <span><i style="background:var(--faint)"></i>Off</span>
+      </div>
+    </div>
+    <div class="meters">
+      <div class="meter glass"><span class="label">In tune</span><b id="mTune">–</b><div class="track"><i id="bTune"></i></div></div>
+      <div class="meter glass"><span class="label">In key</span><b id="mKey">–</b><div class="track"><i id="bKey"></i></div></div>
+      <div class="meter glass"><span class="label">Kept singing</span><b id="mKept">–</b><div class="track"><i id="bKept"></i></div></div>
+    </div>
+    <p id="status">Add a song, then press Sing. Use headphones.</p>
     <div class="actions">
       <button id="startBtn" disabled>Start</button>
-      <button id="stopBtn" class="ghost" disabled>Finish</button>
+      <button id="pauseBtn" class="ghost" hidden>Pause</button>
+      <button id="stopBtn" hidden>Finish</button>
     </div>
-
-    <section class="final" id="final" hidden>
-      <span class="n" id="finalScore">0</span>
-      <p id="finalMsg"></p>
-      <button id="nextBtn" hidden>Next song</button>
-    </section>
   </main>
 
-  <aside class="queue-wrap">
-    <h2>Queue</h2>
-    <form id="linkForm">
-      <input type="text" id="link" placeholder="Paste YouTube links" aria-label="Song links" autocomplete="off">
-      <button type="button" id="addBtn">Add</button>
-    </form>
-    <section class="queue" aria-label="Song queue">
-      <p class="empty" id="emptyQ">Paste one link or several at once.</p>
-      <ol id="queue"></ol>
-    </section>
-  </aside>
+  <section class="final" id="final" hidden aria-live="polite">
+    <div class="head">
+      <svg viewBox="0 0 350 220" preserveAspectRatio="none" aria-hidden="true"><circle cx="40" cy="40" r="6" fill="#D71921"/><circle cx="310" cy="60" r="5" fill="#1D1F26"/><circle cx="70" cy="170" r="4" fill="#8A8D96"/><circle cx="290" cy="170" r="7" fill="#D71921" fill-opacity=".5"/><rect x="270" y="20" width="10" height="10" rx="2" fill="#8A8D96" transform="rotate(20 275 25)"/><rect x="20" y="105" width="9" height="9" rx="2" fill="#1D1F26" transform="rotate(-15 24 109)"/></svg>
+      <span class="label">Your score</span>
+      <span class="n" id="finalScore">0</span>
+      <h2 id="finalTitle"></h2>
+      <span id="bestTag"></span>
+    </div>
+    <div class="breakdown glass">
+      <div class="row"><div><span>In tune</span><b id="fTune"></b></div><div class="track"><i id="fbTune"></i></div></div>
+      <div class="row"><div><span>In key</span><b id="fKey"></b></div><div class="track"><i id="fbKey"></i></div></div>
+      <div class="row"><div><span>Kept singing</span><b id="fKept"></b></div><div class="track"><i id="fbKept"></i></div></div>
+      <p id="finalMsg"></p>
+    </div>
+    <div class="btns">
+      <button id="nextBtn">Next song</button>
+      <button id="againBtn" class="ghost">Sing it again</button>
+    </div>
+  </section>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 const canvas = $('lane'), g = canvas.getContext('2d');
 let ac, micA, songA, micBuf, songBuf, micStream, tabStream;
-let running = false, playing = false, t = 0, lastNow = 0;
-let points = 0, total = 0, sung = 0;
+let running = false, paused = false, playing = false, t = 0, lastNow = 0;
+let points = 0, total = 0, sung = 0, tuneSum = 0, keySum = 0, songOn = 0;
 let micTrail = [], songTrail = [], firstSang = -1, perfect = 0, notes = [];
 let fracs = [], hist = new Float32Array(12), judgeWin = {s:0, d:0, t:0};
-let player = null, ytReady = false, embedBlocked = false, lastRms = 0, micLevel = 0;
+let player = null, ytReady = false, embedBlocked = false, lastRms = 0;
 
 const isFile = location.protocol === 'file:';
+const phone = () => matchMedia('(max-width:899px)').matches;
 const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad/i.test(navigator.userAgent);
-if (!canShare){ $('modeMatch').disabled = true; $('modeMatch').parentElement.title = 'Needs Chrome on a computer'; }
+if (!canShare){ $('modeMatch').disabled = true; $('modes').hidden = true; }
 const mode = () => document.querySelector('input[name=mode]:checked').value;
 function say(msg, warn){ $('status').textContent = msg; $('status').classList.toggle('warn', !!warn); }
+function view(v){ $('app').dataset.view = v; if (v !== 'queue') scrollTo(0, 0); requestAnimationFrame(size); }
 
 /* ---------- pitch (McLeod NSDF) ---------- */
 function detect(x, n, sr, minF, maxF, gate){
@@ -202,7 +330,7 @@ function loadVideo(){
     events: { onReady: onPlayerReady, onStateChange: onPlayerState, onError: onPlayerError }
   });
 }
-function onPlayerReady(){ updateTitle(); }
+function onPlayerReady(){ updateTitle(); showSetup(); }
 function updateTitle(){
   const s = queue[cur];
   try{ const d = player.getVideoData(); if (s && d && d.title && s.title !== d.title){ s.title = d.title; save(); renderQueue(); showSetup(); } }catch(e){}
@@ -210,6 +338,8 @@ function updateTitle(){
 function onPlayerState(e){
   playing = e.data === YT.PlayerState.PLAYING;
   if (playing) updateTitle();
+  if (running && !paused && e.data === YT.PlayerState.PAUSED && mode() === 'voice') setPaused(true, true);
+  if (running && paused && playing) setPaused(false, true);
   if (e.data === YT.PlayerState.ENDED && running) stop(true);
 }
 function onPlayerError(e){
@@ -218,7 +348,7 @@ function onPlayerError(e){
   const why = (e.data === 101 || e.data === 150) ? "The owner doesn't allow this video to play on other sites."
             : e.data === 153 ? 'YouTube needs this page opened from an https link.'
             : 'This video is unavailable.';
-  note(`<span>${why}</span><span>Try a karaoke version, or open it on YouTube and use Match the song.</span><a href="${url}" target="_blank" rel="noopener">Open on YouTube</a>`);
+  note(`<span>${why}</span><span>Try a karaoke version of the song${canShare ? ', or open it on YouTube and use Match the song' : ''}.</span><a href="${url}" target="_blank" rel="noopener">Open on YouTube</a>`);
   if (running) stop(false);
   showSetup();
 }
@@ -240,9 +370,15 @@ function parseYouTube(u){
   return null;
 }
 $('linkForm').addEventListener('submit', e => { e.preventDefault(); addLinks(); });
-$('addBtn').addEventListener('click', addLinks);
-$('link').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addLinks(); } });
+$('link').addEventListener('input', () => { $('addBtn').hidden = !$('link').value.trim(); $('pasteBtn').hidden = !$('addBtn').hidden; });
 $('link').addEventListener('paste', () => setTimeout(addLinks, 0));
+$('pasteBtn').addEventListener('click', async () => {
+  try{
+    const txt = await navigator.clipboard.readText();
+    if (!txt.trim()){ say('Your clipboard is empty. Copy a YouTube link first.', true); return; }
+    $('link').value = txt; addLinks();
+  }catch(e){ $('link').focus(); say('Long-press the box and choose Paste.'); }
+});
 function addLinks(){
   const parts = $('link').value.split(/[\s,]+/).filter(Boolean);
   if (!parts.length) return;
@@ -255,7 +391,7 @@ function addLinks(){
     queue.push(item); added.push(item);
   }
   if (!added.length){ say('No links found. Paste full links, separated by spaces or new lines.', true); return; }
-  $('link').value = '';
+  $('link').value = ''; $('addBtn').hidden = true; $('pasteBtn').hidden = false;
   added.forEach(fetchTitle);
   save(); renderQueue();
   if (wasEmpty) select(0); else say(`Added ${added.length} song${added.length > 1 ? 's' : ''}.`);
@@ -270,19 +406,16 @@ async function fetchTitle(item){
 function renderQueue(){
   const ol = $('queue'); ol.innerHTML = '';
   $('emptyQ').hidden = queue.length > 0;
+  $('count').textContent = queue.length ? `${queue.length} song${queue.length > 1 ? 's' : ''}` : '';
   queue.forEach((s, i) => {
     const li = document.createElement('li');
     li.className = i === cur ? 'cur' : ''; li.dataset.i = i;
     li.innerHTML = `<span class="grip" aria-hidden="true">⋮⋮</span>
       ${s.id ? `<img alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(s.id)}/mqdefault.jpg">` : ''}
-      <button class="pick"><span></span><small>${s.score != null ? `Last ${s.score} · Best ${s.best ?? s.score}` : i === cur ? 'Up now' : 'In queue'}</small></button>
-      <button class="icon up" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
-      <button class="icon down" aria-label="Move down" ${i === queue.length - 1 ? 'disabled' : ''}>↓</button>
-      <button class="icon del" aria-label="Remove">×</button>`;
+      <button class="pick"><span></span><small>${i === cur ? 'Up now' : s.score != null ? `Last ${s.score} · Best ${s.best ?? s.score}` : 'In queue'}</small></button>
+      <button class="icon del" aria-label="Remove song">×</button>`;
     li.querySelector('.pick span').textContent = s.title;
     li.querySelector('.pick').onclick = () => { if (i === cur) return; if (running) stop(false); select(i); };
-    li.querySelector('.up').onclick = () => move(i, i - 1);
-    li.querySelector('.down').onclick = () => move(i, i + 1);
     li.querySelector('.del').onclick = () => remove(i);
     li.querySelector('.grip').addEventListener('pointerdown', ev => dragStart(ev, li));
     ol.appendChild(li);
@@ -326,21 +459,25 @@ function select(i){
 function showSetup(){
   const s = queue[cur], m = mode();
   const playable = s && s.id && !isFile && !embedBlocked;
+  $('songTitle').textContent = s ? s.title : '';
+  $('songKey').hidden = m !== 'match';
+  $('singBtn').disabled = !s;
   // Match mode can still work from a separate tab when the video can't play here.
   $('startBtn').disabled = running || !s || (m === 'voice' && !playable);
   $('startBtn').textContent = m === 'match' ? 'Connect and start' : 'Start';
+  $('startBtn').hidden = running; $('pauseBtn').hidden = $('stopBtn').hidden = !running;
+  $('live').hidden = !running || paused;
   if (running) return;
-  if (!s) say('Add a song, then press Start. Use headphones.');
+  if (!s) say('Add a song, then press Sing. Use headphones.');
   else if (isFile) say('Open this page from an https link so the mic and videos work.', true);
-  else if (m === 'voice' && !playable) say("This song can't play here. Try another, or use Match the song.", true);
+  else if (m === 'voice' && !playable) say("This song can't play here. Try another one.", true);
   else if (m === 'match' && !playable) say('Open the song on YouTube, then press Connect and start and pick that tab.');
   else if (m === 'match') say('Press Connect and start, choose "This tab" and keep "Share tab audio" on.');
   else say(`Up now: ${s.title}`);
 }
-document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { if (running) stop(false); showSetup(); }));
-$('nextBtn').addEventListener('click', () => select(cur + 1));
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { if (running) stop(false); showSetup(); size(); }));
 
-/* ---------- start / stop ---------- */
+/* ---------- start / pause / stop ---------- */
 async function getMic(){
   if (micA) return;
   micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:true}});
@@ -360,48 +497,73 @@ async function getTab(sameTab){
   src.connect(hp).connect(lp).connect(songA);
   tabStream.getAudioTracks()[0].addEventListener('ended', () => running && stop(true));
 }
-$('startBtn').addEventListener('click', async () => {
+async function start(){
   const s = queue[cur], m = mode();
-  const playable = s && s.id && !isFile && !embedBlocked && player && player.playVideo;
-  // Start the video inside the click so browsers allow sound.
-  if (playable && m === 'voice') player.playVideo();
+  if (!s) return;
+  const playable = s.id && !isFile && !embedBlocked && player && player.playVideo;
+  $('final').hidden = true;
+  if (phone()) view('sing');
+  // Start the video inside the tap so the browser allows sound.
+  if (playable && m === 'voice'){ player.seekTo(0, true); player.playVideo(); }
   ac = ac || new (window.AudioContext || window.webkitAudioContext)();
   await ac.resume();
   try{ await getMic(); }
-  catch(e){ if (player && player.pauseVideo) player.pauseVideo(); say('Microphone is blocked. Allow it in the browser, then press Start again.', true); return; }
+  catch(e){ if (player && player.pauseVideo) player.pauseVideo(); say('The microphone is blocked. Allow it in the browser, then press Start again.', true); showSetup(); $('startBtn').disabled = false; return; }
   if (m === 'match'){
     try{ await getTab(!!playable); }
     catch(e){ say(e.message === 'noaudio' ? 'No audio came through. Turn on "Share tab audio" and try again.' : 'Sharing was cancelled. Press Connect and start to try again.', true); return; }
-    if (playable) player.playVideo();
+    if (playable){ player.seekTo(0, true); player.playVideo(); }
   }
-  reset(); running = true; lastNow = performance.now()/1000;
-  $('final').hidden = true; $('startBtn').disabled = true; $('stopBtn').disabled = false;
+  reset(); running = true; paused = false; lastNow = performance.now()/1000;
+  $('pauseBtn').textContent = 'Pause';
+  showSetup();
   say(playable ? 'Listening. Sing along.' : 'Listening to the song tab and to you.');
   requestAnimationFrame(tick);
-});
+}
+function setPaused(p, fromPlayer){
+  if (!running) return;
+  paused = p;
+  $('pauseBtn').textContent = p ? 'Resume' : 'Pause';
+  $('live').hidden = p;
+  if (!fromPlayer && player && player.getPlayerState && !embedBlocked){
+    try{ p ? player.pauseVideo() : player.playVideo(); }catch(e){}
+  }
+  say(p ? 'Paused. Press Resume to carry on.' : 'Listening. Sing along.');
+  lastNow = performance.now()/1000;
+}
+$('singBtn').addEventListener('click', start);
+$('startBtn').addEventListener('click', start);
+$('pauseBtn').addEventListener('click', () => setPaused(!paused));
 $('stopBtn').addEventListener('click', () => stop(true));
+$('backBtn').addEventListener('click', () => { if (running) stop(false); view('queue'); });
+$('nextBtn').addEventListener('click', () => { select(cur + 1); view(phone() ? 'sing' : 'queue'); });
+$('againBtn').addEventListener('click', start);
+
 function reset(){
-  points = total = sung = t = perfect = 0; micTrail = []; songTrail = []; fracs = []; hist.fill(0);
+  points = total = sung = t = perfect = tuneSum = keySum = songOn = 0; micTrail = []; songTrail = []; fracs = []; hist.fill(0);
   firstSang = -1; notes = []; recent = []; prevMic = null; gap = 0;
   judgeWin = {s:0, d:0, t:0};
   $('score').textContent = '0'; $('judge').textContent = ''; $('meta').textContent = 'Sung 0:00';
+  meters();
 }
 function stop(showFinal){
-  running = false;
+  running = false; paused = false;
   if (tabStream){ tabStream.getTracks().forEach(x => x.stop()); tabStream = null; songA = null; }
   try{ if (player && player.pauseVideo) player.pauseVideo(); }catch(e){}
-  $('stopBtn').disabled = true;
   showSetup();
   if (!showFinal) return;
   const sc = current(), s = queue[cur], best = s && s.best != null ? s.best : -1;
   if (total && s){ s.score = sc; s.best = Math.max(best, sc); save(); renderQueue(); }
+  const st = stats();
   $('finalScore').textContent = sc;
-  $('finalMsg').textContent = !total ? 'No singing heard.'
-    : (sc >= 90 ? 'Superstar.' : sc >= 75 ? 'Great singing.' : sc >= 55 ? 'Nice one.' : 'Warm up and go again.')
-      + (sc > best && best >= 0 ? ' New best!' : '')
-      + ` Spot on ${Math.round(100*perfect/total)}% of ${fmt(total)} sung.`;
+  $('finalTitle').textContent = !total ? 'No singing heard' : sc >= 90 ? 'Superstar' : sc >= 75 ? 'Great singing' : sc >= 55 ? 'Nice one' : 'Warm up and go again';
+  $('bestTag').textContent = total && sc > best && best >= 0 ? `New best, up from ${best}` : total && best >= 0 ? `Your best is ${best}` : '';
+  bar('fTune', 'fbTune', st.tune); bar('fKey', 'fbKey', st.key); bar('fKept', 'fbKept', st.kept);
+  $('finalMsg').textContent = !total ? 'The mic didn\'t pick up any singing. Check that the browser can use it.'
+    : `Spot on for ${Math.round(100*perfect/total)}% of the ${fmt(total)} you sang.` + (st.kept < .5 ? ' Singing more of the song lifts the score most.' : '');
   $('nextBtn').hidden = cur >= queue.length - 1;
   $('final').hidden = false;
+  if (phone()) view('done');
   say(cur < queue.length - 1 ? `Next up: ${queue[cur+1].title}` : 'That was the last song. Press Start to sing it again.');
 }
 const shown = acc => Math.round(100*Math.pow(Math.max(0, acc), .6));
@@ -409,8 +571,22 @@ const shown = acc => Math.round(100*Math.pow(Math.max(0, acc), .6));
 // Expect singing for at least 35% of the time since your first note.
 function current(){
   if (!total) return 0;
-  const span = t - firstSang;
+  const span = mode() === 'match' && songOn ? songOn : t - firstSang;
   return Math.round(shown(points/total) * (span > 10 ? Math.min(1, total/(.35*span)) : 1));
+}
+function stats(){
+  if (!total) return {tune:0, key:0, kept:0};
+  const span = mode() === 'match' && songOn ? songOn : Math.max(total, t - firstSang);
+  return {
+    tune: mode() === 'match' ? points/total : tuneSum/total,
+    key: keySum/total,
+    kept: Math.min(1, total/Math.max(1, span))
+  };
+}
+function bar(numId, barId, v){ $(numId).textContent = `${Math.round(100*v)}%`; $(barId).style.width = `${Math.round(100*v)}%`; }
+function meters(){
+  if (!total){ for (const k of ['Tune','Key','Kept']){ $('m'+k).textContent = '–'; $('b'+k).style.width = '0'; } return; }
+  const st = stats(); bar('mTune', 'bTune', st.tune); bar('mKey', 'bKey', st.key); bar('mKept', 'bKept', st.kept);
 }
 const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 
@@ -435,7 +611,7 @@ function voiceQuality(m, dt){
     for (let k = 0; k < 12; k++){ let s = 0; for (const i of [0,2,4,5,7,9,11]) s += hist[(k+i)%12]; if (s > best){ best = s; key = k; } }
     inKey = [0,2,4,5,7,9,11].includes((pc - key + 12) % 12) ? 1 : .8;
   }
-  return tune*inKey*variety;
+  return {q: tune*inKey*variety, tune, key: inKey === 1 ? 1 : 0};
 }
 function matchQuality(m){
   let best = 99;
@@ -461,29 +637,30 @@ function steady(raw, dt){
 function tick(){
   if (!running) return;
   const now = performance.now()/1000, dt = Math.min(.1, now - lastNow); lastNow = now;
-  // Pause scoring while the embedded video is paused or buffering.
+  // Pause scoring while paused, or while the embedded video is paused or buffering.
   const videoMode = player && player.getPlayerState && !embedBlocked && queue[cur] && queue[cur].id && !isFile && (mode() === 'voice' || !songA || tabStream);
-  const active = mode() === 'match' && songA ? true : (!videoMode || playing);
+  const active = !paused && (mode() === 'match' && songA ? true : (!videoMode || playing));
   if (active){
     t += dt;
     const {m: mic, glide} = steady(readPitch(micA, micBuf, .72, .006), dt);
-    micLevel = lastRms;
-    let q = null;
+    let q = null, vq = null;
     if (mic !== null) sung += dt;
+    if (mic !== null && !glide) vq = voiceQuality(mic, dt);
     if (mode() === 'match' && songA){
       const s = readPitch(songA, songBuf, .85, .008);
       if (s !== null) songTrail.push({t, m:s});
-      const songOn = songTrail.some(p => p.t > t - .6);
+      const on = songTrail.some(p => p.t > t - .6);
+      if (on) songOn += dt;
       // Only moments you're singing count, so breaths and instrumental parts don't lower the score.
-      if (mic !== null && !glide && songOn) q = matchQuality(mic);
-    } else if (mic !== null && !glide){
-      q = voiceQuality(mic, dt);
+      if (vq && on) q = matchQuality(mic);
+    } else if (vq){
+      q = vq.q;
     }
     if (q !== null){
-      points += q*dt; total += dt;
+      points += q*dt; total += dt; tuneSum += vq.tune*dt; keySum += vq.key*dt;
       if (firstSang < 0) firstSang = t;
       if (q >= .85) perfect += dt;
-      if (mic !== null){ judgeWin.s += q*dt; judgeWin.d += dt; }
+      judgeWin.s += q*dt; judgeWin.d += dt;
     }
     if (mic !== null) micTrail.push({t, m:mic, q: q ?? 0});
     while (micTrail.length && micTrail[0].t < t - 6) micTrail.shift();
@@ -492,6 +669,7 @@ function tick(){
       if (judgeWin.d > .25){ const v = judgeWin.s/judgeWin.d; $('judge').textContent = v >= .85 ? 'Perfect' : v >= .6 ? 'Great' : v >= .3 ? 'Good' : 'Miss'; }
       else $('judge').textContent = '';
       judgeWin = {s:0, d:0, t};
+      meters();
     }
     if (total) $('score').textContent = current();
     $('meta').textContent = `Sung ${fmt(sung)}`;
@@ -503,25 +681,22 @@ function tick(){
 /* ---------- lane ---------- */
 function size(){ const r = devicePixelRatio || 1; canvas.width = canvas.clientWidth*r; canvas.height = canvas.clientHeight*r; g.setTransform(r,0,0,r,0,0); draw(); }
 function draw(){
-  const W = canvas.clientWidth, H = canvas.clientHeight, cs = getComputedStyle(document.documentElement);
-  const v = n => cs.getPropertyValue(n).trim();
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  if (!W) return;
   g.clearRect(0, 0, W, H);
-  g.fillStyle = v('--line'); g.fillRect(0, H/2, W, 1);
-  // Mic level on the left edge: if it never moves, the app can't hear you.
-  const lv = Math.min(1, micLevel/.08)*H;
-  g.fillStyle = micLevel >= .006 ? v('--good') : v('--muted'); g.fillRect(0, H - lv, 3, lv);
+  g.fillStyle = 'rgba(29,31,38,.08)';
+  for (let i = 1; i < 5; i++) g.fillRect(0, Math.round(H*i/5), W, 1);
   const all = micTrail.concat(songTrail).map(p => p.m).sort((a,b) => a-b);
   const mid = all.length ? all[all.length >> 1] : 60;
   const y = m => { while (m - mid > 9) m -= 12; while (mid - m > 9) m += 12; return H/2 - (m - mid)*(H/22); };
-  const x = pt => W - (t - pt)*(W/6);
-  g.fillStyle = v('--muted'); g.globalAlpha = .45;
-  for (const p of songTrail) g.fillRect(x(p.t) - 2, y(p.m) - 1, 4, 2);
-  for (const p of micTrail){
-    g.fillStyle = p.q >= .85 ? v('--good') : p.q >= .5 ? v('--accent') : v('--ink');
-    g.globalAlpha = p.q >= .5 ? 1 : .35;
-    g.beginPath(); g.arc(x(p.t), y(p.m), 2.6, 0, Math.PI*2); g.fill();
-  }
-  g.globalAlpha = 1;
+  const x = pt => W - 14 - (t - pt)*((W - 14)/6);
+  g.fillStyle = 'rgba(215,25,33,.35)';
+  for (const p of songTrail) g.fillRect(x(p.t) - 3, y(p.m) - 2.5, 6, 5);
+  micTrail.forEach((p, i) => {
+    const last = i === micTrail.length - 1 && t - p.t < .15;
+    g.fillStyle = last ? '#D71921' : p.q >= .85 ? '#1D1F26' : p.q >= .5 ? '#8A8D96' : 'rgba(29,31,38,.22)';
+    g.beginPath(); g.arc(x(p.t), y(p.m), last ? 5.5 : 3, 0, Math.PI*2); g.fill();
+  });
 }
 addEventListener('resize', size);
 size();
