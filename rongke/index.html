@@ -175,10 +175,12 @@ h1 span{color:var(--red)}
 .bfoot .track i{transition:none}
 .bfoot small{font-size:12px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){#between{animation:none}}
+.ver{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(2px,env(safe-area-inset-bottom));z-index:60;font:10px/1.4 var(--mono);color:var(--muted);letter-spacing:.06em;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#singBtn,.live i{animation:none}.track i{transition:none}}
 </style>
 </head>
 <body>
+<span class="ver" id="ver">v2.3 · Jan 2</span>
 <div class="app" id="app" data-view="queue">
   <header class="top">
     <h1>Rongke<span>.</span></h1>
