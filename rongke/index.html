@@ -56,12 +56,14 @@ button:disabled{opacity:.35;cursor:not-allowed}
 @media (min-width:900px){
   body{padding:32px 40px}
   .app{grid-template-columns:minmax(0,1fr) 340px;column-gap:32px;row-gap:20px;min-height:0;
-    grid-template-areas:"top add" "video stage" "queue final";align-items:start}
+    grid-template-areas:"top add" "video stage" "lane stage" "queue stage";grid-template-rows:auto auto auto 1fr;align-items:start}
   .top{align-self:center} .add{justify-self:end;width:100%;max-width:460px}
   .app :is(.add .label,.add .hint,.bar,.foot){display:none}
-  .stage{grid-row:2/4}
-  .app:has(.final:not([hidden])) .stage{grid-row:2/3}
-  .app:has(.final:not([hidden])) .stage :is(.meters,.lanecard){display:none}
+  .app > .lanecard{grid-area:lane}
+  .stage .final{grid-area:auto}
+  .stage{grid-row:2/5}
+  /* Once a song is scored, the right side shows the results alone, with no second score or Start. */
+  .app:has(.final:not([hidden])) .stage :is(.score,.meters,.actions,#status){display:none}
   .queue ol{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:12px}
 }
 
@@ -180,7 +182,7 @@ h1 span{color:var(--red)}
 </style>
 </head>
 <body>
-<span class="ver" id="ver">v2.3 · Jan 2</span>
+<span class="ver" id="ver">v2.4 · Jan 2</span>
 <div class="app" id="app" data-view="queue">
   <header class="top">
     <h1>Rongke<span>.</span></h1>
@@ -232,11 +234,11 @@ h1 span{color:var(--red)}
       <label><input type="radio" name="mode" id="modeVoice" value="voice" checked><span>Voice only</span></label>
       <label><input type="radio" name="mode" id="modeMatch" value="match"><span>Match the song</span></label>
     </div>
-    <section class="score" aria-live="polite">
+    <section class="score" id="scoreRow" aria-live="polite">
       <span id="score">0</span>
       <div class="side"><span id="judge"></span><span id="meta">Not started</span></div>
     </section>
-    <div class="lanecard glass">
+    <div class="lanecard glass" id="lanecard">
       <canvas id="lane" aria-hidden="true"></canvas>
       <div class="legend" id="legend">
         <span id="songKey" hidden><i class="song"></i>Song's melody</span>
@@ -816,7 +818,15 @@ function draw(){
     g.beginPath(); g.arc(x(p.c), y(p.m), last ? 5.5 : 3, 0, Math.PI*2); g.fill();
   });
 }
-addEventListener('resize', size);
+// Laptop: graph under the video, results in the right column. Phone: graph under the score.
+function place(){
+  const lc = $('lanecard'), fin = $('final');
+  if (phone()){ if (lc.parentElement !== document.querySelector('.stage')) $('scoreRow').after(lc); if (fin.parentElement !== $('app')) $('app').appendChild(fin); }
+  else { if (lc.previousElementSibling !== $('video')) $('video').after(lc); if (fin.parentElement !== document.querySelector('.stage')) document.querySelector('.stage').appendChild(fin); }
+  size();
+}
+addEventListener('resize', place);
+place();
 size();
 renderQueue();
 select(Math.min(cur, Math.max(0, queue.length - 1)));
