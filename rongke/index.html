@@ -298,7 +298,7 @@ let running = false, paused = false, playing = false, t = 0, lastNow = 0;
 let points = 0, total = 0, sung = 0, tuneSum = 0, keySum = 0, songOn = 0;
 let micTrail = [], songTrail = [], firstSang = -1, perfect = 0, notes = [];
 let fracs = [], hist = new Float32Array(12), judgeWin = {s:0, d:0, t:0};
-let player = null, ytReady = false, embedBlocked = false, lastRms = 0;
+let player = null, ytReady = false, embedBlocked = false, lastRms = 0, micLevel = 0;
 
 const isFile = location.protocol === 'file:';
 const phone = () => matchMedia('(max-width:899px)').matches;
@@ -371,7 +371,6 @@ function updateTitle(){
 function onPlayerState(e){
   playing = e.data === YT.PlayerState.PLAYING;
   if (playing) updateTitle();
-  if (running && !paused && e.data === YT.PlayerState.PAUSED && mode() === 'voice') setPaused(true, true);
   if (running && paused && playing) setPaused(false, true);
   if (e.data === YT.PlayerState.ENDED && running) stop(true);
 }
@@ -511,12 +510,45 @@ function showSetup(){
 document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { if (running) stop(false); showSetup(); size(); }));
 
 /* ---------- start / pause / stop ---------- */
+let micSrc = null, fixing = false, wakeLock = null, micId = '', micName = '';
+try{ micId = localStorage.getItem('rongkeMic') || ''; }catch(e){}
+const micLive = () => micStream && micStream.getAudioTracks().some(t => t.readyState === 'live');
 async function getMic(){
-  if (micA) return;
-  micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:true}});
-  micA = ac.createAnalyser(); micA.fftSize = 2048; micBuf = new Float32Array(2048);
-  ac.createMediaStreamSource(micStream).connect(micA);
+  if (micA && micLive()) return;
+  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  if (micSrc) try{ micSrc.disconnect(); }catch(e){}
+  // Stick to the same mic (a USB mic, say) so Android can't swap to the phone's own one.
+  const want = {echoCancellation:true,noiseSuppression:false,autoGainControl:true};
+  try{
+    const ins = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId);
+    const ext = ins.find(d => d.deviceId === micId) || ins.find(d => /usb|external|headset/i.test(d.label));
+    if (ext) want.deviceId = {ideal: ext.deviceId};
+  }catch(e){}
+  micStream = await navigator.mediaDevices.getUserMedia({audio:want});
+  const tr = micStream.getAudioTracks()[0];
+  if (tr){ micId = tr.getSettings().deviceId || micId; micName = tr.label || ''; }
+  if (!micA){ micA = ac.createAnalyser(); micA.fftSize = 2048; micBuf = new Float32Array(2048); }
+  micSrc = ac.createMediaStreamSource(micStream); micSrc.connect(micA);
+  try{ localStorage.setItem('rongkeMic', micId); }catch(e){}
+  // Android can end the mic when headphones change or the screen sleeps: reconnect on its own.
+  micStream.getAudioTracks().forEach(t => t.addEventListener('ended', () => running && fixMic()));
 }
+async function fixMic(){
+  if (fixing) return; fixing = true;
+  try{
+    if (ac.state !== 'running') await ac.resume();
+    if (!micLive()){ await getMic(); if (running && !paused) say('Mic reconnected. Keep singing.'); }
+  }catch(e){ if (running) say('The mic stopped. Press Pause, then Resume, to reconnect it.', true); }
+  fixing = false;
+}
+async function keepAwake(on){
+  try{
+    if (on && 'wakeLock' in navigator && !wakeLock){ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    if (!on && wakeLock){ await wakeLock.release(); wakeLock = null; }
+  }catch(e){}
+}
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (running){ setTimeout(() => { if (!micLive()) fixMic(); }, 500); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && running){ keepAwake(true); fixMic(); } });
 async function getTab(sameTab){
   tabStream = await navigator.mediaDevices.getDisplayMedia({
     video:true, audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},
@@ -538,7 +570,7 @@ async function start(){
   if (phone()) view('sing');
   // Start the video inside the tap so the browser allows sound.
   if (playable && m === 'voice'){ player.seekTo(0, true); player.playVideo(); }
-  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  if (!ac){ ac = new (window.AudioContext || window.webkitAudioContext)(); ac.addEventListener('statechange', () => { if (running && ac.state !== 'running') fixMic(); }); }
   await ac.resume();
   try{ await getMic(); }
   catch(e){ if (player && player.pauseVideo) player.pauseVideo(); say('The microphone is blocked. Allow it in the browser, then press Start again.', true); showSetup(); $('startBtn').disabled = false; return; }
@@ -548,9 +580,10 @@ async function start(){
     if (playable){ player.seekTo(0, true); player.playVideo(); }
   }
   reset(); running = true; paused = false; lastNow = performance.now()/1000;
+  keepAwake(true);
   $('pauseBtn').textContent = 'Pause';
   showSetup();
-  say(playable ? 'Listening. Sing along.' : 'Listening to the song tab and to you.');
+  say((playable ? 'Listening. Sing along.' : 'Listening to the song tab and to you.') + (micName ? ` Mic: ${micName}.` : ''));
   requestAnimationFrame(tick);
 }
 function setPaused(p, fromPlayer){
@@ -562,6 +595,7 @@ function setPaused(p, fromPlayer){
     try{ p ? player.pauseVideo() : player.playVideo(); }catch(e){}
   }
   say(p ? 'Paused. Press Resume to carry on.' : 'Listening. Sing along.');
+  if (!p) fixMic();
   lastNow = performance.now()/1000;
 }
 $('singBtn').addEventListener('click', start);
@@ -574,13 +608,13 @@ $('againBtn').addEventListener('click', start);
 
 function reset(){
   points = total = sung = t = perfect = tuneSum = keySum = songOn = 0; micTrail = []; songTrail = []; fracs = []; hist.fill(0);
-  firstSang = -1; notes = []; recent = []; prevMic = null; gap = 0;
+  firstSang = -1; notes = []; recent = []; prevMic = null; gap = 0; clock = 0; quiet = 0; why = '';
   judgeWin = {s:0, d:0, t:0};
   $('score').textContent = '0'; $('judge').textContent = ''; $('meta').textContent = 'Sung 0:00';
   meters();
 }
 function stop(showFinal){
-  running = false; paused = false;
+  running = false; paused = false; keepAwake(false);
   if (tabStream){ tabStream.getTracks().forEach(x => x.stop()); tabStream = null; songA = null; }
   try{ if (player && player.pauseVideo) player.pauseVideo(); }catch(e){}
   showSetup();
@@ -702,21 +736,32 @@ function steady(raw, dt){
   return {m, glide};
 }
 
+let lastCheck = 0, clock = 0, quiet = 0, why = '';
+function note2(msg){ if (msg !== why){ why = msg; say(msg || 'Listening. Sing along.', !!msg); } }
 function tick(){
   if (!running) return;
+  if (performance.now() - lastCheck > 2000){ lastCheck = performance.now(); if (!micLive() || ac.state !== 'running') fixMic(); }
   const now = performance.now()/1000, dt = Math.min(.1, now - lastNow); lastNow = now;
-  // Pause scoring while paused, or while the embedded video is paused or buffering.
+  if (paused){ requestAnimationFrame(tick); return; }
+  // The graph always moves and shows the mic; only the scoring waits while the video isn't playing.
+  clock += dt;
   const videoMode = player && player.getPlayerState && !embedBlocked && queue[cur] && queue[cur].id && !isFile && (mode() === 'voice' || !songA || tabStream);
-  const active = !paused && (mode() === 'match' && songA ? true : (!videoMode || playing));
+  const active = mode() === 'match' && songA ? true : (!videoMode || playing);
+  const raw = readPitch(micA, micBuf, .72, .006);
+  micLevel = lastRms;
+  const {m: mic, glide} = steady(raw, dt);
+  quiet = micLevel < .004 ? quiet + dt : 0;
+  note2(!active ? 'The video is loading or stopped, so scoring waits until it plays.'
+      : quiet > 5 ? 'The mic hears almost nothing. Check that your USB mic is plugged in and on.' : '');
+  let q = null;
   if (active){
     t += dt;
-    const {m: mic, glide} = steady(readPitch(micA, micBuf, .72, .006), dt);
-    let q = null, vq = null;
+    let vq = null;
     if (mic !== null) sung += dt;
     if (mic !== null && !glide) vq = voiceQuality(mic, dt);
     if (mode() === 'match' && songA){
       const s = readPitch(songA, songBuf, .85, .008);
-      if (s !== null) songTrail.push({t, m:s});
+      if (s !== null) songTrail.push({t, c:clock, m:s});
       const on = songTrail.some(p => p.t > t - .6);
       if (on) songOn += dt;
       // Only moments you're singing count, so breaths and instrumental parts don't lower the score.
@@ -730,9 +775,6 @@ function tick(){
       if (q >= .85) perfect += dt;
       judgeWin.s += q*dt; judgeWin.d += dt;
     }
-    if (mic !== null) micTrail.push({t, m:mic, q: q ?? 0});
-    while (micTrail.length && micTrail[0].t < t - 6) micTrail.shift();
-    while (songTrail.length && songTrail[0].t < t - 6) songTrail.shift();
     if (t - judgeWin.t > .7){
       if (judgeWin.d > .25){ const v = judgeWin.s/judgeWin.d; $('judge').textContent = v >= .85 ? 'Perfect' : v >= .6 ? 'Great' : v >= .3 ? 'Good' : 'Miss'; }
       else $('judge').textContent = '';
@@ -741,8 +783,11 @@ function tick(){
     }
     if (total) $('score').textContent = current();
     $('meta').textContent = `Sung ${fmt(sung)}`;
-    draw();
   }
+  if (mic !== null) micTrail.push({c:clock, m:mic, q: q ?? 0});
+  while (micTrail.length && micTrail[0].c < clock - 6) micTrail.shift();
+  while (songTrail.length && songTrail[0].c < clock - 6) songTrail.shift();
+  draw();
   requestAnimationFrame(tick);
 }
 
@@ -757,13 +802,16 @@ function draw(){
   const all = micTrail.concat(songTrail).map(p => p.m).sort((a,b) => a-b);
   const mid = all.length ? all[all.length >> 1] : 60;
   const y = m => { while (m - mid > 9) m -= 12; while (mid - m > 9) m += 12; return H/2 - (m - mid)*(H/22); };
-  const x = pt => W - 14 - (t - pt)*((W - 14)/6);
+  const x = pt => W - 14 - (clock - pt)*((W - 14)/6);
+  // Mic level on the left edge: if it never moves, the app can't hear you.
+  const lv = Math.min(1, micLevel/.08)*H;
+  g.fillStyle = micLevel >= .006 ? '#1D1F26' : 'rgba(29,31,38,.22)'; g.fillRect(0, H - lv, 3, lv);
   g.fillStyle = 'rgba(215,25,33,.35)';
-  for (const p of songTrail) g.fillRect(x(p.t) - 3, y(p.m) - 2.5, 6, 5);
+  for (const p of songTrail) g.fillRect(x(p.c) - 3, y(p.m) - 2.5, 6, 5);
   micTrail.forEach((p, i) => {
-    const last = i === micTrail.length - 1 && t - p.t < .15;
+    const last = i === micTrail.length - 1 && clock - p.c < .15;
     g.fillStyle = last ? '#D71921' : p.q >= .85 ? '#1D1F26' : p.q >= .5 ? '#8A8D96' : 'rgba(29,31,38,.22)';
-    g.beginPath(); g.arc(x(p.t), y(p.m), last ? 5.5 : 3, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.arc(x(p.c), y(p.m), last ? 5.5 : 3, 0, Math.PI*2); g.fill();
   });
 }
 addEventListener('resize', size);
